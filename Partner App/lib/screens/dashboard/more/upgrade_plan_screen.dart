@@ -753,7 +753,7 @@ class _UpgradePlanScreenState extends State<UpgradePlanScreen> {
             if (_walletBalance > 0)
               CheckboxListTile(
                 title: Text(
-                  'Apply wallet coins (${_walletBalance.toStringAsFixed(0)} available)',
+                  'Apply reward coins (${_walletBalance.toStringAsFixed(0)} available)',
                 ),
                 subtitle: Text(
                   '1 coin = ₹${_coinValue.toStringAsFixed(_coinValue % 1 == 0 ? 0 : 2)}'

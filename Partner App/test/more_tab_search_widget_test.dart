@@ -138,6 +138,19 @@ void main() {
       expect(find.text('Staff Payroll'), findsOneWidget);
     });
 
+    testWidgets('searching for wallet still finds Reward Coins', (tester) async {
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pump();
+
+      final search = find.byType(TextField);
+      for (final query in ['my wallet', 'reward coins']) {
+        await tester.enterText(search, query);
+        await tester.pump();
+
+        expect(find.text('Reward Coins'), findsOneWidget);
+      }
+    });
+
     testWidgets('7. WhatsApp marketing is no longer in the menu', (
       tester,
     ) async {

@@ -333,6 +333,8 @@ const List<LegalDocument> kLegalDocuments = [
             "Crash reports and diagnostic information.",
             "Usage and interaction information.",
           ]),
+          LegalBlock(lead: "F. Salon Reward Coins"),
+          LegalBlock(text: "For salon rewards, we use booking records such as booking source and completion status. We keep a record of each participating salon’s coin balance, coins earned or granted, and redemption history, including the subscription or commission record a redemption was applied to."),
         ],
       ),
       LegalSection(
@@ -353,6 +355,7 @@ const List<LegalDocument> kLegalDocuments = [
             "Improve application performance and user experience.",
             "Meet legal, regulatory, accounting, and security requirements.",
           ]),
+          LegalBlock(text: "We use these rewards records to check booking eligibility, calculate and credit reward coins, display balances and history, apply discounts to eligible Book A Look charges, and answer questions about earnings or redemptions."),
         ],
       ),
       LegalSection(
@@ -730,6 +733,9 @@ const List<LegalDocument> kLegalDocuments = [
         blocks: [
           LegalBlock(text: "Applicable commission rates, subscription charges, taxes, and settlement arrangements will be communicated through the selected partner plan or a separate commercial agreement."),
           LegalBlock(text: "No commission or fee shall be assumed unless it has been disclosed and accepted under the applicable partner arrangement."),
+          LegalBlock(lead: "Salon Reward Coins"),
+          LegalBlock(text: "Salon Partners can earn reward coins through qualifying completed online bookings under the active rewards scheme. Approved salons may also receive a one-time welcome bonus. Coins stay with the salon that earned or received them."),
+          LegalBlock(text: "The salon can redeem coins solely for discounts on its own Book A Look subscription purchases or, under the Commission Model, its outstanding Book A Look commission fees. The amount available depends on the salon’s balance, the coin rate, and the eligible charge. The Partner App shows the balance, discount value, and redemption history."),
         ],
       ),
       LegalSection(

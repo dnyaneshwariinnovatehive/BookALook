@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../legal/legal_document_screen.dart';
 import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -155,9 +156,23 @@ class _PhoneScreenState extends State<PhoneScreen> {
                   child: StaggeredReveal(
                     children: [
                       _header(colors),
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 12),
                       _modeSwitch(colors),
-                      const SizedBox(height: 28),
+                      Align(
+                        alignment: Alignment.center,
+                        child: TextButton(
+                          onPressed: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const LegalDocumentScreen(slug: 'privacy'),
+                            ),
+                          ),
+                          child: const Text(
+                            'Privacy Policy',
+                            style: TextStyle(decoration: TextDecoration.underline),
+                          ),
+                        ),
+                      ),
                       AnimatedSize(
                         duration: AuthMotion.reduceMotion(context)
                             ? Duration.zero

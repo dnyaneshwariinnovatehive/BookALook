@@ -402,10 +402,10 @@ class MoreMenuCatalog {
         items: [
           MoreMenuItem(
             id: 'my_wallet',
-            title: 'My Wallet',
+            title: 'Reward Coins',
             category: 'Payments & payroll',
-            subtitle: 'Reward coins, points balance & plan redemptions',
-            icon: Icons.account_balance_wallet,
+            subtitle: 'Coin balance and discounts on plans or eligible fees',
+            icon: Icons.stars_outlined,
             iconColor: Colors.amber,
             keywords: const [
               'wallet',

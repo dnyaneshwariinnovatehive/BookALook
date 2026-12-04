@@ -37,8 +37,8 @@ class WalletCoinPill extends StatelessWidget {
 
         return Semantics(
           button: true,
-          label: '${snapshot.coins} reward coins, worth '
-              '₹${snapshot.valueInr.toStringAsFixed(0)}. Opens your wallet.',
+          label: '${snapshot.coins} reward coins with a discount value of '
+              '₹${snapshot.valueInr.toStringAsFixed(0)}. Opens Reward Coins.',
           child: Material(
             color: Colors.transparent,
             child: InkWell(

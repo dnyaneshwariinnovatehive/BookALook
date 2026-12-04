@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:partner_app/legal/legal_document_screen.dart';
 import 'package:partner_app/services/api_config.dart';
 import 'package:partner_app/theme/app_theme.dart';
 import 'upgrade_plan_screen.dart';
@@ -76,7 +77,7 @@ class _WalletScreenState extends State<WalletScreen>
       final data = jsonDecode(response.body);
 
       if (response.statusCode != 200 || data['success'] != true) {
-        throw Exception(data['message'] ?? 'Could not load the wallet.');
+        throw Exception(data['message'] ?? 'Could not load reward coins.');
       }
 
       if (!mounted) return;
@@ -107,7 +108,7 @@ class _WalletScreenState extends State<WalletScreen>
       backgroundColor: const Color(0xFFF8F9FE),
       appBar: AppBar(
         title: Text(
-          'Rewards wallet',
+          'Reward Coins',
           style: GoogleFonts.outfit(
             fontWeight: FontWeight.bold,
             color: Colors.black87,
@@ -228,7 +229,13 @@ class _WalletScreenState extends State<WalletScreen>
         ),
         const SizedBox(height: 4),
         Text(
-          'Worth ₹${_balanceValue.toStringAsFixed(2)} at ₹$_coinValue per coin',
+          'Discount value ₹${_balanceValue.toStringAsFixed(2)} at ₹$_coinValue per coin',
+          style: GoogleFonts.outfit(color: Colors.white, fontSize: 13),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Earn coins on qualifying completed online bookings. Use them on '
+          'this salon’s subscription or eligible commission fees.',
           style: GoogleFonts.outfit(color: Colors.white, fontSize: 13),
         ),
       ],
@@ -259,32 +266,41 @@ class _WalletScreenState extends State<WalletScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Coins are not cash. They can only be used on your next plan '
-                'purchase or against commission you owe.',
+                'Coins stay with the salon that earned or received them. Their '
+                'value is applied only as a BookALook discount.',
                 style: GoogleFonts.outfit(fontSize: 14, height: 1.5),
               ),
               const SizedBox(height: 16),
               _infoRow(
                 Icons.shopping_bag_outlined,
-                'You earn coins on every completed online booking, based on '
-                'the reward scheme that is active for your salon.',
+                'Qualifying completed online bookings can earn coins under the '
+                'active rewards scheme. Approved salons may also receive a '
+                'one-time welcome bonus.',
               ),
               const SizedBox(height: 12),
               _infoRow(
                 Icons.percent_outlined,
-                'Coins are never paid out to you — that is the separate payout '
-                'system. Their value is only applied as a discount.',
+                'Apply coins when buying a BookALook subscription for this '
+                'salon, or toward outstanding BookALook fees if the salon is '
+                'on the Commission Model.',
               ),
               const SizedBox(height: 12),
               _infoRow(
                 Icons.schedule_outlined,
-                'A scheme runs for the start/end dates SuperAdmin sets. Once a '
-                'month is over, its earnings still show here for you to review.',
+                'See your earnings and redemptions in the history on this page.',
               ),
             ],
           ),
         ),
         actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => const LegalDocumentScreen(slug: 'partner-terms'),
+              ),
+            ),
+            child: const Text('Salon Partner Policy'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text(

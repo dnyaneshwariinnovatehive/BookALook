@@ -91,7 +91,7 @@ class _WelcomeSuccessScreenState extends State<WelcomeSuccessScreen> {
                                 ),
                               ),
                               Text(
-                                'Your welcome credits have been added to your wallet.',
+                                'Your salon received welcome reward coins.',
                                 textAlign: TextAlign.center,
                                 style: GoogleFonts.outfit(
                                   fontSize: 14,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:partner_app/legal/legal_document_screen.dart';
 import 'package:partner_app/screens/otp_screen.dart';
 import 'package:partner_app/screens/phone_screen.dart';
 import 'package:partner_app/services/auth_service.dart';
@@ -67,6 +68,43 @@ void main() {
     expect(find.text('Get OTP'), findsOneWidget);
     expect(find.text('Register your salon'), findsOneWidget);
     expect(find.byType(SweepButton), findsOneWidget);
+  });
+
+  testWidgets('opens the privacy policy before login or registration',
+      (tester) async {
+    final auth = _FakeAuth();
+    await tester.pumpWidget(_app(auth));
+    await _settle(tester);
+
+    final privacy = find.widgetWithText(TextButton, 'Privacy Policy');
+    expect(
+      tester.getBottomLeft(privacy).dy,
+      lessThan(tester.getTopLeft(_phone).dy),
+    );
+    await tester.tap(privacy);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      tester.widget<LegalDocumentScreen>(find.byType(LegalDocumentScreen)).slug,
+      'privacy',
+    );
+    expect(auth.calls, 0);
+
+    await tester.pageBack();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    await tester.tap(_tab('Register'));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(
+      tester.getBottomLeft(privacy).dy,
+      lessThan(tester.getTopLeft(find.text('Start registration')).dy),
+    );
+    await tester.tap(privacy);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(LegalDocumentScreen), findsOneWidget);
+    expect(auth.calls, 0);
   });
 
   group('mode switch', () {
