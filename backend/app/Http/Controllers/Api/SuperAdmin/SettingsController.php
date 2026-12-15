@@ -76,6 +76,10 @@ class SettingsController extends Controller
             'android_app_url' => 'sometimes|nullable|string|max:255',
             'ios_app_url' => 'sometimes|nullable|string|max:255',
             'android_apk_url' => 'sometimes|nullable|string|max:255',
+            'privacy_contact_email' => 'sometimes|required|email:rfc|max:254',
+            'social_instagram_url' => 'sometimes|nullable|max:255|url:http,https',
+            'social_facebook_url' => 'sometimes|nullable|max:255|url:http,https',
+            'social_x_url' => 'sometimes|nullable|max:255|url:http,https',
 
             // WhatsApp marketing. These bound the platform's own conduct rather
             // than any one plan — what counts as a lapsed customer, and the
@@ -224,6 +228,10 @@ class SettingsController extends Controller
             'android_app_url' => 'Play Store listing for the customer app. Blank hides the Android button.',
             'ios_app_url' => 'App Store listing for the customer app. Blank hides the iPhone button.',
             'android_apk_url' => 'Direct Android build, for handing the app out before the stores approve it.',
+            'social_instagram_url' => 'Public Instagram profile.',
+            'social_facebook_url' => 'Public Facebook profile.',
+            'social_x_url' => 'Public X profile.',
+            'privacy_contact_email' => 'Public privacy and support email.',
         ];
 
         foreach ($urlSettings as $key => $description) {

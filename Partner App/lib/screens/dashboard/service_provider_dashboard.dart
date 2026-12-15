@@ -232,7 +232,13 @@ class _ServiceProviderDashboardState extends State<ServiceProviderDashboard>
 
   Widget _buildShell(BuildContext context) {
     final List<Widget> pages = [
-      ProviderHomeTab(key: _homeKey, salon: widget.salon, provider: _provider, user: widget.user),
+      ProviderHomeTab(
+        key: _homeKey,
+        salon: widget.salon,
+        provider: _provider,
+        user: widget.user,
+        onProfileTap: () => _onItemTapped(3),
+      ),
       ProviderDashboardScreen(key: _scheduleKey, salonId: widget.salon['id'].toString()),
       ProviderWalkInTab(
         salon: widget.salon,

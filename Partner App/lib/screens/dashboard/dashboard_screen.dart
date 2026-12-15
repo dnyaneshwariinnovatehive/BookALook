@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'more/edit_salon_profile_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:partner_app/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -143,6 +144,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
         planName: _access?.planName,
         daysRemaining: _access?.daysRemaining,
         dues: _access?.dues,
+        onProfileTap: () async {
+          final updated = await Navigator.of(context).push<Map<String, dynamic>>(
+            MaterialPageRoute(builder: (_) => EditSalonProfileScreen(salonData: widget.salonData)),
+          );
+          if (!mounted || updated == null) return;
+          setState(() {
+            widget.salonData.addAll(updated);
+            _buildTabs();
+          });
+        },
       ),
       AppointmentsTab(
         key: _appointmentsKey,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refund_ticket_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:partner_app/theme/app_theme.dart';
 import '../services/notification_service.dart';
@@ -161,6 +162,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       try {
         await PartnerNotificationService.markRead(notification['id'].toString());
       } catch (_) {}
+    }
+    final data = notification['data'];
+    if (mounted && notification['type'] == 'refund_ticket' && data is Map &&
+        data['salon_id'] != null && data['refund_ticket_id'] != null) {
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => RefundTicketScreen(
+          path: "/partner/salons/${data['salon_id']}/refund-tickets/${data['refund_ticket_id']}",
+        ),
+      ));
     }
     _load();
   }

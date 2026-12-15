@@ -73,6 +73,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   String _loadingMessage = '';
   int _loadingTab = -1;
   int? _targetTabIndex;
+  int _tabSwitchGeneration = 0;
 
   String _getLoadingMessage(int index) {
     switch (index) {
@@ -119,7 +120,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     });
 
     _tabs = [
-      HomeTab(isGuest: widget.isGuest),
+      HomeTab(isGuest: widget.isGuest, onProfileTap: () => _onTabTapped(3)),
       ExploreTab(key: _exploreKey),
       BookingsTab(bookingsKey: _bookingsKey, isGuest: widget.isGuest),
       ProfileTab(isGuest: widget.isGuest),
@@ -239,6 +240,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
     AppHaptics.selectionClick();
 
+    final generation = _tabSwitchGeneration;
     Future<void> realOperation = Future.value();
 
     if (index == 2 && !widget.isGuest) {
@@ -256,7 +258,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       fastTimer,
     ]);
 
-    if (!mounted) return;
+    if (!mounted || generation != _tabSwitchGeneration) return;
 
     if (isFast) {
       // Network is fast, switch instantly without overlay
@@ -294,7 +296,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       // Let individual tabs handle errors
     }
 
-    if (!mounted) return;
+    if (!mounted || generation != _tabSwitchGeneration) return;
 
     final finalIndex = _targetTabIndex ?? index;
 
@@ -314,14 +316,26 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// Back unwinds the active tab first, then falls back through tab history,
-  /// and only leaves the app from the Home tab with no history.
+  /// Back unwinds the active tab first. Bookings and Profile return to Home
+  /// from their roots. Other tabs fall back through tab history.
   void _handleBack(bool didPop, Object? result) {
     if (didPop) return;
 
     final navigator = _navigatorKeys[_currentIndex].currentState;
     if (navigator != null && navigator.canPop()) {
       navigator.pop();
+      return;
+    }
+
+    if (_currentIndex == 2 || _currentIndex == 3) {
+      _navigatorKeys[0].currentState?.popUntil((route) => route.isFirst);
+      setState(() {
+        _tabSwitchGeneration++;
+        _tabHistory.clear();
+        _isTabLoading = false;
+        _targetTabIndex = null;
+        _currentIndex = 0;
+      });
       return;
     }
 

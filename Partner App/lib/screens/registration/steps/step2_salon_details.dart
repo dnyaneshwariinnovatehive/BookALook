@@ -267,7 +267,7 @@ class _Step2SalonDetailsState extends State<Step2SalonDetails> {
             ),
             const SizedBox(height: 16),
 
-            _buildLabel('Description'),
+            _buildLabel('Description (optional)'),
             TextFormField(
               controller: _descriptionController,
               maxLines: 3,

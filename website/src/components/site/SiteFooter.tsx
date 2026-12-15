@@ -1,7 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import StoreBadge from './StoreBadge';
-import { CONTACT_ADDRESS, CONTACT_COMPANY, CONTACT_EMAIL, CUSTOMER_APP_STORE_URL, CUSTOMER_PLAY_STORE_URL, SOCIAL_URLS } from '@/lib/site-links';
+import { CONTACT_ADDRESS, CONTACT_COMPANY, CUSTOMER_APP_STORE_URL, CUSTOMER_PLAY_STORE_URL } from '@/lib/site-links';
+import { getPublicContact } from '@/lib/public-contact';
 import st from '@/app/(site)/site.module.css';
 import c from './chrome.module.css';
 
@@ -17,7 +18,14 @@ import c from './chrome.module.css';
  * time, which is why the site needs a redeploy each January — the alternative
  * was making the whole footer a client component to move a string.
  */
-export default function SiteFooter() {
+export default async function SiteFooter() {
+  const contact = await getPublicContact();
+  const email = contact.privacy_contact_email;
+  const links = [
+    ['Instagram', contact.social_instagram_url],
+    ['Facebook', contact.social_facebook_url],
+    ['X', contact.social_x_url],
+  ];
   return (
     <>
       <div className={`${st.wrap} ${c.partnerWrap}`}>
@@ -49,7 +57,7 @@ export default function SiteFooter() {
             <Link className={c.flink} href="/#services">Top categories</Link>
             <Link className={c.flink} href="/#how-it-works">How it works</Link>
             <Link className={c.flink} href="/#download">Download the app</Link>
-            <a className={c.flink} href={`mailto:${CONTACT_EMAIL}`}>Support</a>
+            <a className={c.flink} href={`mailto:${email}`}>Support</a>
           </div>
           <div className={c.col}>
             <p className={c.head}>Company</p>
@@ -64,11 +72,11 @@ export default function SiteFooter() {
             <p className={c.head}>Contact</p>
             <span className={c.flink}>{CONTACT_COMPANY}</span>
             <span className={c.flink}>{CONTACT_ADDRESS}</span>
-            <a className={c.flink} href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            <a className={c.flink} href={`mailto:${email}`}>{email}</a>
             <div className={c.social}>
-              <a href={SOCIAL_URLS.instagram} target="_blank" rel="noopener noreferrer">Instagram</a>
-              <a href={SOCIAL_URLS.facebook} target="_blank" rel="noopener noreferrer">Facebook</a>
-              <a href={SOCIAL_URLS.x} target="_blank" rel="noopener noreferrer">X</a>
+              {links.map(([label, url]) => url && (
+                <a key={label} href={url} target="_blank" rel="noopener noreferrer">{label}</a>
+              ))}
             </div>
           </div>
         </div>

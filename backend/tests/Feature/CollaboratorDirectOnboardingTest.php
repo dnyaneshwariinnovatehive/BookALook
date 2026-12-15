@@ -76,11 +76,12 @@ class CollaboratorDirectOnboardingTest extends TestCase
         ], $overrides);
     }
 
-    public function test_collaborator_can_onboard_salon_directly_without_enquiry_or_services(): void
+    public function test_collaborator_can_onboard_salon_directly_without_enquiry_services_or_description(): void
     {
         Sanctum::actingAs($this->collaborator);
 
         $payload = $this->validPayload();
+        unset($payload['description']);
         $response = $this->post('/api/partner/collaborator/onboard', $payload);
 
         $response->assertStatus(201);
@@ -90,9 +91,39 @@ class CollaboratorDirectOnboardingTest extends TestCase
         $salon = Salon::where('name', 'Glow & Shine Direct')->first();
         $this->assertNotNull($salon);
         $this->assertNull($salon->enquiry_id);
+        $this->assertNull($salon->description);
         $this->assertEquals($this->collaborator->id, $salon->submitted_by);
         $this->assertEquals('pending_approval', $salon->status);
         $this->assertEquals(0, $salon->services()->count());
+    }
+
+    public function test_only_superadmin_can_approve_deletion_of_an_unpublished_salon(): void
+    {
+        Sanctum::actingAs($this->collaborator);
+        $salon = $this->post('/api/partner/collaborator/onboard', $this->validPayload())
+            ->assertCreated()->json('data.id');
+        $requestPath = '/api/partner/collaborator/salon-deletion-requests';
+        $payload = ['salon_id' => $salon, 'reason' => 'Duplicate draft'];
+
+        Sanctum::actingAs($this->otherCollaborator);
+        $this->postJson($requestPath, $payload)->assertNotFound();
+        Sanctum::actingAs($this->collaborator);
+        $id = $this->postJson($requestPath, $payload)->assertCreated()->json('data.id');
+        $this->postJson($requestPath, $payload)->assertOk()->assertJsonPath('data.id', $id);
+        $reviewPath = "/api/superadmin/salon-deletion-requests/$id/review";
+        $this->postJson($reviewPath, ['decision' => 'approved'])->assertForbidden();
+        $this->assertDatabaseHas('salons', ['id' => $salon]);
+
+        Sanctum::actingAs($this->superAdmin);
+        $this->postJson($reviewPath, ['decision' => 'approved'])
+            ->assertOk()->assertJsonPath('data.status', 'approved');
+        $this->assertDatabaseMissing('salons', ['id' => $salon]);
+        $this->assertDatabaseMissing('salon_working_hours', ['salon_id' => $salon]);
+        $this->assertDatabaseMissing('salon_media', ['salon_id' => $salon]);
+        $this->postJson($reviewPath, ['decision' => 'approved'])->assertConflict();
+
+        Sanctum::actingAs($this->collaborator);
+        $this->getJson("$requestPath/$id")->assertOk()->assertJsonPath('data.status', 'approved');
     }
 
     public function test_submitted_salon_appears_in_my_salons_and_superadmin_approval_queue(): void

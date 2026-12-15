@@ -175,7 +175,7 @@ function DurationField({
 
 // ---------------------------------------------------------------------- tabs
 
-type PolicyTab = 'catalog' | 'bookings' | 'subscriptions' | 'dues' | 'coins' | 'payments' | 'links' | 'whatsapp';
+type PolicyTab = 'catalog' | 'bookings' | 'subscriptions' | 'dues' | 'coins' | 'payments' | 'links' | 'privacy' | 'whatsapp';
 
 const TAB_LABELS: Record<PolicyTab, string> = {
   catalog: 'Services',
@@ -185,6 +185,7 @@ const TAB_LABELS: Record<PolicyTab, string> = {
   coins: 'Coins',
   payments: 'Payments',
   links: 'Links & QR',
+  privacy: 'Privacy & social',
   whatsapp: 'WhatsApp',
 };
 
@@ -204,6 +205,7 @@ const TAB_FIELDS: Record<PolicyTab, (keyof FormState)[]> = {
   coins: ['coinValue', 'welcomeBonusCoins'],
   payments: ['paymentUpiId', 'paymentPayeeName'],
   links: ['publicWebUrl', 'androidAppUrl', 'iosAppUrl', 'androidApkUrl'],
+  privacy: ['privacyEmail', 'instagramUrl', 'facebookUrl', 'xUrl'],
   whatsapp: [
     'reminderLead',
     'waBookingConfirmed',
@@ -230,6 +232,10 @@ interface FormState {
   androidAppUrl: string;
   iosAppUrl: string;
   androidApkUrl: string;
+  privacyEmail: string;
+  instagramUrl: string;
+  facebookUrl: string;
+  xUrl: string;
   paymentUpiId: string;
   paymentPayeeName: string;
   waBookingConfirmed: boolean;
@@ -331,6 +337,10 @@ const EMPTY: FormState = {
   androidAppUrl: '',
   iosAppUrl: '',
   androidApkUrl: '',
+  privacyEmail: '',
+  instagramUrl: '',
+  facebookUrl: '',
+  xUrl: '',
   paymentUpiId: '',
   paymentPayeeName: '',
   waBookingConfirmed: true,
@@ -453,6 +463,10 @@ export default function PlatformPolicyPage() {
         coinValue: String(s.coin_value_inr ?? 1),
         publicWebUrl: s.public_web_url || '',
         androidAppUrl: s.android_app_url || '',
+        privacyEmail: s.privacy_contact_email ?? 'bookalook01@gmail.com',
+        instagramUrl: s.social_instagram_url ?? '',
+        facebookUrl: s.social_facebook_url ?? '',
+        xUrl: s.social_x_url ?? '',
         iosAppUrl: s.ios_app_url || '',
         androidApkUrl: s.android_apk_url || '',
         paymentUpiId: s.payment_upi_id || '',
@@ -548,7 +562,10 @@ export default function PlatformPolicyPage() {
     if (!url) out.publicWebUrl = 'Required — every printed salon QR code points here.';
     else if (!/^https?:\/\/.+/i.test(url)) out.publicWebUrl = 'Must start with http:// or https://';
 
-    (['androidAppUrl', 'iosAppUrl', 'androidApkUrl'] as const).forEach((key) => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.privacyEmail.trim())) {
+      out.privacyEmail = 'Enter a valid email address.';
+    }
+    (['androidAppUrl', 'iosAppUrl', 'androidApkUrl', 'instagramUrl', 'facebookUrl', 'xUrl'] as const).forEach((key) => {
       const value = form[key].trim();
       if (value && !/^https?:\/\/.+/i.test(value)) {
         out[key] = 'Must start with http:// or https:// — or leave it blank.';
@@ -576,6 +593,10 @@ export default function PlatformPolicyPage() {
       coin_value_inr: Number(state.coinValue),
       public_web_url: state.publicWebUrl.trim().replace(/\/+$/, ''),
       android_app_url: state.androidAppUrl.trim(),
+      privacy_contact_email: state.privacyEmail.trim(),
+      social_instagram_url: state.instagramUrl.trim(),
+      social_facebook_url: state.facebookUrl.trim(),
+      social_x_url: state.xUrl.trim(),
       ios_app_url: state.iosAppUrl.trim(),
       android_apk_url: state.androidApkUrl.trim(),
       payment_upi_id: state.paymentUpiId.trim(),
@@ -1198,6 +1219,25 @@ export default function PlatformPolicyPage() {
             />
           </Field>
         </section>
+        )}
+
+        {tab === 'privacy' && (
+          <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Privacy contact and social links</h2>
+            <p className={styles.sectionHint}>The Privacy Policy and website footer use these details. Leave a social link blank to hide it.</p>
+            {([
+              ['privacyEmail', 'Contact email', 'email'],
+              ['instagramUrl', 'Instagram', 'url'],
+              ['facebookUrl', 'Facebook', 'url'],
+              ['xUrl', 'X', 'url'],
+            ] as const).map(([key, label, inputMode]) => (
+              <Field key={key} label={label} error={errors[key]}>
+                <input className={`${styles.input} ${errors[key] ? styles.inputError : ''}`}
+                  type="text" inputMode={inputMode} value={form[key]}
+                  onChange={(event) => set(key, event.target.value)} />
+              </Field>
+            ))}
+          </section>
         )}
 
         {tab === 'payments' && (

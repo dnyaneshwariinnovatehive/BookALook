@@ -21,6 +21,39 @@ class CollaboratorApi {
     };
   }
 
+  static Future<Map<String, dynamic>> requestSalonDeletion(OnboardingDraft draft, String reason) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/salon-deletion-requests'),
+      headers: {...await _headers(), 'Content-Type': 'application/json'},
+      body: jsonEncode({
+        if (draft.editingSalonId != null) 'salon_id': draft.editingSalonId,
+        if (!draft.isDirect) 'enquiry_id': draft.enquiryId,
+        if (draft.isDirect && draft.editingSalonId == null) ...{
+          'local_draft_id': draft.enquiryId,
+          'draft_name': draft.salonName.trim(),
+        },
+        'reason': reason,
+      }),
+    );
+    return _deletionResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> salonDeletionRequest(String id) async {
+    final response = await http.get(
+      Uri.parse('$_baseUrl/salon-deletion-requests/$id'),
+      headers: await _headers(),
+    );
+    return _deletionResponse(response);
+  }
+
+  static Map<String, dynamic> _deletionResponse(http.Response response) {
+    final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    if (response.statusCode >= 400) {
+      throw Exception(body['message'] ?? 'Could not check the deletion request.');
+    }
+    return body['data'] as Map<String, dynamic>;
+  }
+
   /// Assignments still waiting to be onboarded. Includes any whose salon
   /// SuperAdmin sent back, flagged with `needs_correction`.
   static Future<List<dynamic>> assignedEnquiries() async {

@@ -49,6 +49,7 @@ class OnboardSalonScreenState extends State<OnboardSalonScreen> {
   int _step = 0;
   bool _submitting = false;
   bool _locating = false;
+  bool _requestingDeletion = false;
 
   // Cities, loaded once and filtered by state like the owner's own sign-up.
   List<dynamic> _cities = [];
@@ -76,7 +77,12 @@ class OnboardSalonScreenState extends State<OnboardSalonScreen> {
   @override
   void initState() {
     super.initState();
+    _store.addListener(_onDraftStoreChanged);
     _bootstrap();
+  }
+
+  void _onDraftStoreChanged() {
+    if (mounted && _draft != null) setState(() {});
   }
 
   Future<void> _bootstrap() async {
@@ -191,7 +197,7 @@ class OnboardSalonScreenState extends State<OnboardSalonScreen> {
 
   Future<void> _persist() async {
     final draft = _draft;
-    if (draft == null) return;
+    if (draft == null || draft.deletionApproved) return;
 
     draft
       ..ownerName = _ownerName.text
@@ -217,6 +223,7 @@ class OnboardSalonScreenState extends State<OnboardSalonScreen> {
 
   @override
   void dispose() {
+    _store.removeListener(_onDraftStoreChanged);
     _autosave?.cancel();
     // Whatever is on screen when they walk away is what they come back to.
     unawaited(_persist().whenComplete(_bank.dispose));
@@ -280,7 +287,7 @@ class OnboardSalonScreenState extends State<OnboardSalonScreen> {
     // to be the server's problem to absorb, and the unique index on a salon's
     // working hours did not absorb it — it rejected the second one outright.
     // Better not to send it.
-    if (_submitting) return;
+    if (_submitting || _requestingDeletion || _draft?.deletionRequestId != null || _draft?.deletionApproved == true) return;
     setState(() => _submitting = true);
 
     await _persist();
@@ -345,10 +352,71 @@ class OnboardSalonScreenState extends State<OnboardSalonScreen> {
 
   // ------------------------------------------------------------------ build
 
+  Future<void> _requestDeletion() async {
+    final draft = _draft!;
+    String reason = '';
+    final requested = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Request salon deletion'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('If Super Admin approves, the whole salon draft and any linked enquiry will be removed.'),
+              TextField(
+                onChanged: (value) => update(() => reason = value.trim()),
+                maxLength: 1000,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Reason for deletion'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: reason.isEmpty ? null : () => Navigator.pop(context, reason),
+              child: const Text('Send request'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (requested == null || !mounted || _submitting || _requestingDeletion) return;
+    if (_store.isSyncing) {
+      _say('Wait for the draft to finish syncing, then send the request.');
+      return;
+    }
+
+    setState(() => _requestingDeletion = true);
+    try {
+      draft.queuedForSubmission = false;
+      await _persist();
+      final result = await CollaboratorApi.requestSalonDeletion(draft, requested);
+      draft.deletionRequestId = result['id'].toString();
+      draft.deletionReviewNote = null;
+      await _store.save(draft);
+      if (mounted) _say('Deletion request sent to Super Admin.');
+    } catch (error) {
+      if (mounted) _say(error.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _requestingDeletion = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_draft == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final draft = _draft!;
+    final awaitingDeletion = draft.deletionRequestId != null;
+    if (draft.deletionApproved) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Salon draft')),
+        body: const Center(child: Text('Super Admin approved deletion of this salon draft.')),
+      );
     }
 
     return PopScope(
@@ -358,6 +426,20 @@ class OnboardSalonScreenState extends State<OnboardSalonScreen> {
         appBar: AppBar(
           title: Text(_stepTitles[_step],
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          actions: [
+            if (!awaitingDeletion)
+              IconButton(
+                tooltip: 'Request salon deletion',
+                onPressed: _submitting || _requestingDeletion || _store.isSyncing ? null : _requestDeletion,
+                icon: const Icon(Icons.delete_outline),
+              ),
+            if (awaitingDeletion)
+              IconButton(
+                tooltip: 'Refresh deletion status',
+                onPressed: _store.sync,
+                icon: const Icon(Icons.refresh),
+              ),
+          ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(46),
             child: _buildStepBar(),
@@ -365,6 +447,17 @@ class OnboardSalonScreenState extends State<OnboardSalonScreen> {
         ),
         body: Column(
           children: [
+            if (awaitingDeletion)
+              const ListTile(
+                leading: Icon(Icons.hourglass_top),
+                title: Text('Deletion request pending'),
+                subtitle: Text('Super Admin needs to review this request.'),
+              ),
+            if (draft.deletionReviewNote != null)
+              ListTile(
+                title: const Text('Deletion request declined'),
+                subtitle: Text(draft.deletionReviewNote!),
+              ),
             if (_draft!.lastError != null) _buildRejectionBanner(),
             Expanded(
               child: PageView(
@@ -477,7 +570,8 @@ class OnboardSalonScreenState extends State<OnboardSalonScreen> {
           Expanded(
             flex: 2,
             child: ElevatedButton(
-              onPressed: _submitting ? null : (isLast ? _submit : _advance),
+              onPressed: _submitting || _requestingDeletion || _draft?.deletionRequestId != null
+                  ? null : (isLast ? _submit : _advance),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 15),
                 backgroundColor: AppTheme.accentColor,
@@ -508,9 +602,9 @@ class OnboardSalonScreenState extends State<OnboardSalonScreen> {
           _field(_salonName, 'e.g. Hair Story', Icons.storefront_outlined,
               requiredAs: 'Salon name'),
           const SizedBox(height: 14),
-          _label('Description', required: true),
+          _label('Description (optional)'),
           _field(_description, 'What makes this salon worth visiting', Icons.notes_outlined,
-              lines: 3, requiredAs: 'Description'),
+              lines: 3),
           const SizedBox(height: 6),
           const Text(
             'Customers see this on the salon page in place of a phone number, so it '

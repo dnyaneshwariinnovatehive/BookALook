@@ -17,7 +17,7 @@ import '../widgets/animated_search_field.dart';
 
 /// Search, answered the way a customer asks it.
 ///
-/// People search for what they want done, not for who does it â€” "haircut", not
+/// People search for what they want done, not for who does it — "haircut", not
 /// the name of a salon three streets away they have never heard of. So a
 /// service match leads the results and carries its salon with it: the price,
 /// the rating and where it is, all on the one row, so the choice can be made
@@ -348,7 +348,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  /// The current query, again â€” for retry and pull-to-refresh.
+  /// The current query, again — for retry and pull-to-refresh.
   Future<void> _rerun() => _run(_controller.text);
 
   Widget _didYouMean(String suggestion) => Padding(
@@ -470,7 +470,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     Row(
                       children: [
                         Text(
-                          'â‚¹${hit.price.toStringAsFixed(0)}',
+                          '₹${hit.price.toStringAsFixed(0)}',
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
@@ -478,7 +478,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                         ),
                         if (hit.durationMinutes > 0) ...[
-                          Text(' Â· ${hit.durationMinutes} min',
+                          Text(' · ${hit.durationMinutes} min',
                               style: TextStyle(
                                   fontSize: 12.5,
                                   color: context.colors.textSecondary)),
@@ -587,7 +587,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                   fontSize: 12.5,
                                   color: context.colors.textTertiary)),
                         if (hit.area != null) ...[
-                          Text(' Â· ${hit.area}',
+                          Text(' · ${hit.area}',
                               style: TextStyle(
                                   fontSize: 12.5,
                                   color: context.colors.textSecondary)),

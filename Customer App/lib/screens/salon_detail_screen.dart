@@ -2109,7 +2109,7 @@ class _SalonDetailScreenState extends State<SalonDetailScreen> {
          (service['name'] != null &&
           service['name'].toString().toLowerCase() == _highlightServiceId!.toLowerCase()));
 
-    return Opacity(
+    final card = Opacity(
       opacity: canAdd ? 1.0 : 0.6,
       child: Container(
         key: isHighlighted ? _highlightServiceKey : null,
@@ -2315,6 +2315,13 @@ class _SalonDetailScreenState extends State<SalonDetailScreen> {
           ],
         ),
       ),
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: isSelected && !_inFlightServiceIds.contains(serviceId)
+          ? () => _removeService(serviceId, service['name'] ?? 'Service')
+          : null,
+      child: card,
     );
   }
 

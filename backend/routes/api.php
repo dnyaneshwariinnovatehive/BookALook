@@ -1,4 +1,6 @@
 <?php
+use App\Http\Controllers\Api\RefundTicketController;
+use App\Http\Controllers\Api\SalonDeletionRequestController;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -83,6 +85,10 @@ Route::prefix('customer')->group(function () {
         Route::get('/reviews/pending', [\App\Http\Controllers\Api\Customer\ReviewController::class, 'pending']);
         Route::post('/appointments/{id}/review', [\App\Http\Controllers\Api\Customer\ReviewController::class, 'store']);
         Route::post('/appointments/{id}/complaint', [\App\Http\Controllers\Api\Customer\ReviewController::class, 'storeComplaint']);
+        Route::get('/refund-tickets', [RefundTicketController::class, 'index'])->name('refund.customer.index');
+        Route::get('/appointments/{id}/refund-ticket', [RefundTicketController::class, 'show'])->whereUuid('id')->name('refund.customer.show');
+        Route::post('/appointments/{id}/refund-ticket', [RefundTicketController::class, 'store'])->whereUuid('id')->middleware('throttle:20,1')->name('refund.customer.store');
+        Route::post('/appointments/{id}/refund-ticket/reply', [RefundTicketController::class, 'reply'])->whereUuid('id')->middleware('throttle:30,1')->name('refund.customer.reply');
 
         // In-app notification inbox
         Route::get('/notifications', [\App\Http\Controllers\Api\Customer\NotificationController::class, 'index']);
@@ -114,6 +120,9 @@ Route::get('/cities/nearest', [\App\Http\Controllers\Api\CityController::class, 
 // needs it and most of them run before anybody has signed in.
 Route::get('/cities/{cityId}/sub-areas', [\App\Http\Controllers\Api\CityController::class, 'subAreas']);
 Route::post('/enquiries', [\App\Http\Controllers\Api\PublicEnquiryController::class, 'store']);
+Route::get('/public/contact-details', fn () => response()->json(
+    \App\Models\PlatformPolicySetting::publicContactDetails()
+));
 
 // The printable invoice. Unauthenticated on purpose and protected by a
 // signature instead: the customer opens it in a WebView, which cannot send a
@@ -183,12 +192,15 @@ Route::prefix('superadmin')->group(function () {
 
         // Public Enquiries API (Unprotected for now to ease frontend testing)
         Route::get('/enquiries', [\App\Http\Controllers\Api\SuperAdmin\SuperAdminEnquiryController::class, 'index']);
+        Route::get('/salon-deletion-requests', [SalonDeletionRequestController::class, 'index']);
+        Route::post('/salon-deletion-requests/{id}/review', [SalonDeletionRequestController::class, 'review'])->whereUuid('id');
         Route::get('/collaborators', [\App\Http\Controllers\Api\SuperAdmin\SuperAdminEnquiryController::class, 'getCollaborators']);
         Route::post('/enquiries/{id}/assign', [\App\Http\Controllers\Api\SuperAdmin\SuperAdminEnquiryController::class, 'assignCollaborator']);
 
         // Collaborator Management
         Route::get('/collaborators/stats', [\App\Http\Controllers\Api\SuperAdmin\SuperAdminCollaboratorController::class, 'index']);
         Route::post('/collaborators', [\App\Http\Controllers\Api\SuperAdmin\SuperAdminCollaboratorController::class, 'store']);
+        Route::delete('/collaborators/{id}', [\App\Http\Controllers\Api\SuperAdmin\SuperAdminCollaboratorController::class, 'destroy'])->whereUuid('id');
     });
 
     // Protected superadmin routes: signed in AND a SuperAdmin. A partner or
@@ -332,6 +344,9 @@ Route::prefix('superadmin')->group(function () {
 
         // Complaints, and the two things that can be done about one.
         Route::get('/complaints', [\App\Http\Controllers\Api\SuperAdmin\ComplaintController::class, 'index']);
+        Route::get('/refund-tickets', [RefundTicketController::class, 'index'])->name('refund.admin.index');
+        Route::get('/refund-tickets/{id}', [RefundTicketController::class, 'show'])->whereUuid('id')->name('refund.admin.show');
+        Route::post('/refund-tickets/{id}/reply', [RefundTicketController::class, 'reply'])->whereUuid('id')->middleware('throttle:30,1')->name('refund.admin.reply');
         Route::get('/complaints/{id}', [\App\Http\Controllers\Api\SuperAdmin\ComplaintController::class, 'show']);
         Route::post('/complaints/{id}/warn', [\App\Http\Controllers\Api\SuperAdmin\ComplaintController::class, 'warn']);
         Route::post('/complaints/{id}/suspend', [\App\Http\Controllers\Api\SuperAdmin\ComplaintController::class, 'suspend']);
@@ -423,6 +438,9 @@ Route::prefix('partner')->group(function () {
         Route::get('/salons/{salon_id}/settlement-summary', [\App\Http\Controllers\Api\Partner\SalonSupportController::class, 'settlementSummary']);
         Route::get('/salons/{salon_id}/support-requests', [\App\Http\Controllers\Api\Partner\SalonSupportController::class, 'index']);
         Route::post('/salons/{salon_id}/support-requests', [\App\Http\Controllers\Api\Partner\SalonSupportController::class, 'store'])->middleware('throttle:10,1');
+        Route::get('/salons/{salon_id}/refund-tickets', [RefundTicketController::class, 'index'])->whereUuid('salon_id')->name('refund.partner.index');
+        Route::get('/salons/{salon_id}/refund-tickets/{id}', [RefundTicketController::class, 'show'])->whereUuid(['salon_id', 'id'])->name('refund.partner.show');
+        Route::post('/salons/{salon_id}/refund-tickets/{id}/reply', [RefundTicketController::class, 'reply'])->whereUuid(['salon_id', 'id'])->middleware('throttle:30,1')->name('refund.partner.reply');
         // The owner's bank details for settlements. Outside the plan gate too:
         // a salon must be able to say where to be paid whatever its plan.
         Route::get('/salons/{salon_id}/bank-details', [\App\Http\Controllers\Api\Partner\BankDetailsController::class, 'show']);
@@ -456,6 +474,8 @@ Route::prefix('partner')->group(function () {
         // Collaborators work across salons, not inside one — so none of this
         // can sit behind the salon.active gate.
         Route::get('/collaborator/assigned-enquiries', [\App\Http\Controllers\Api\Partner\CollaboratorController::class, 'getAssignedEnquiries']);
+        Route::post('/collaborator/salon-deletion-requests', [SalonDeletionRequestController::class, 'store'])->middleware('throttle:20,1');
+        Route::get('/collaborator/salon-deletion-requests/{id}', [SalonDeletionRequestController::class, 'show'])->whereUuid('id');
         Route::get('/collaborator/onboarded-salons', [\App\Http\Controllers\Api\Partner\CollaboratorController::class, 'onboardedSalons']);
         Route::get('/collaborator/approved-salons', [\App\Http\Controllers\Api\Partner\CollaboratorController::class, 'approvedSalons']);
         // Existing salons SuperAdmin assigned from the directory. Not onboarding

@@ -137,6 +137,10 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                 children: [
                   _buildCustomer(),
+                  if (widget.qrToken != null) ...[
+                    const SizedBox(height: 12),
+                    _paymentBadge(),
+                  ],
                   const SizedBox(height: 20),
                   _buildServices(),
                   const SizedBox(height: 20),
@@ -187,6 +191,30 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
           ),
         ],
       );
+
+  Widget _paymentBadge() {
+    final paidOnline = (_bill.onlinePaid ?? 0) > 0;
+    final hasBalance = _bill.balanceDue > 0;
+    final label = paidOnline
+        ? (hasBalance ? 'Paid online · Balance due at salon' : 'Paid online')
+        : _apt.status == 'pending_payment'
+            ? 'Online payment pending'
+            : _bill.onlinePaid == null
+                ? 'Check payment breakdown'
+                : (hasBalance ? 'Pay at salon' : 'No payment due');
+    final color = paidOnline ? Colors.green.shade800 : Colors.blue.shade800;
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Chip(
+        avatar: Icon(paidOnline ? Icons.verified_outlined : Icons.payments_outlined,
+            size: 17, color: color),
+        label: Text(label, style: GoogleFonts.outfit(color: color, fontWeight: FontWeight.w600)),
+        backgroundColor: paidOnline ? Colors.green.shade50 : Colors.blue.shade50,
+        side: BorderSide.none,
+      ),
+    );
+  }
 
   Widget _buildServices() => Container(
         padding: const EdgeInsets.all(16),

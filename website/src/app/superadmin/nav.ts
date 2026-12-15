@@ -59,6 +59,7 @@ export const navGroups: NavGroup[] = [
     label: 'Salons',
     items: [
       { name: 'Salon Approval Queue', path: '/superadmin/salon-approval', icon: 'approval', keywords: 'enquiries onboarding pending' },
+      { name: 'Salon Deletion Requests', path: '/superadmin/salon-deletion-requests', icon: 'alert', keywords: 'draft remove collaborator' },
       { name: 'Salon Directory', path: '/superadmin/salons', icon: 'store', keywords: 'partners list' },
       { name: 'Collaborators', path: '/superadmin/collaborators', icon: 'userPlus', keywords: 'onboarding team', sections: [{ name: 'Add new collaborator' }, { name: 'All collaborators' }] },
       { name: 'Subscriptions', path: '/superadmin/subscriptions', icon: 'crown', keywords: 'plans billing commission', sections: [
@@ -80,6 +81,7 @@ export const navGroups: NavGroup[] = [
       { name: 'First-Time Offers', path: '/superadmin/offers', icon: 'percent', keywords: 'offers discounts promotions first-time deals first time customer acquisition' },
       { name: 'Ratings', path: '/superadmin/reviews', icon: 'star', keywords: 'reviews feedback' },
       { name: 'Complaints', path: '/superadmin/complaints', icon: 'alert', keywords: 'issues disputes' },
+      { name: 'Refund tickets', path: '/superadmin/refund-tickets', icon: 'alert', keywords: 'refunds payments escalations' },
     ],
   },
   {
@@ -98,6 +100,7 @@ export const navGroups: NavGroup[] = [
         { name: 'Commission dues', tab: 'Commission dues', keywords: 'overdue ladder lock' },
         { name: 'Rewards & coins', tab: 'Coins', keywords: 'wallet coin value' },
         { name: 'Salon QR codes & the app', tab: 'Links & QR', keywords: 'play store link' },
+        { name: 'Privacy contact and social links', tab: 'Privacy & social', keywords: 'instagram facebook x support email' },
         { name: 'Where salons pay BookALook', tab: 'Payments', keywords: 'bank upi account' },
         { name: 'WhatsApp Notifications', tab: 'WhatsApp' },
       ] },

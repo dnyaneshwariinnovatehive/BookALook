@@ -95,6 +95,7 @@ class AuditLog extends Model
 
     // People.
     public const COLLABORATOR_CREATED = 'collaborator.created';
+    public const COLLABORATOR_DELETED = 'collaborator.deleted';
 
     /**
      * How each action reads, where it belongs, and how much it matters.
@@ -147,6 +148,7 @@ class AuditLog extends Model
         self::APP_UPDATE_POLICY_UPDATED => ['label' => 'Changed app update policy', 'category' => 'Settings', 'severity' => 'high'],
 
         self::COLLABORATOR_CREATED => ['label' => 'Added a collaborator', 'category' => 'People', 'severity' => 'normal'],
+        self::COLLABORATOR_DELETED => ['label' => 'Deleted a collaborator', 'category' => 'People', 'severity' => 'normal'],
     ];
 
     /** Every category, for the filter bar. */

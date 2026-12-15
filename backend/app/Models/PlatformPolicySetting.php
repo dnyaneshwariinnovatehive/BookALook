@@ -44,6 +44,10 @@ class PlatformPolicySetting extends Model
      * Platform defaults, used until SuperAdmin overrides a key in this table.
      */
     public const DEFAULTS = [
+        'privacy_contact_email' => 'bookalook01@gmail.com',
+        'social_instagram_url' => 'https://www.instagram.com/bookalook',
+        'social_facebook_url' => 'https://www.facebook.com/bookalook',
+        'social_x_url' => 'https://x.com/bookalook',
         'cancellation_cutoff_minutes' => 90,
         'reschedule_cutoff_minutes' => 90,
         'appointment_start_early_minutes' => 30,
@@ -141,6 +145,16 @@ class PlatformPolicySetting extends Model
         // booking. Always optional.
         'full_payment_enabled' => false,
     ];
+
+    public static function publicContactDetails(): array
+    {
+        $defaults = array_intersect_key(self::DEFAULTS, array_flip([
+            'privacy_contact_email', 'social_instagram_url', 'social_facebook_url', 'social_x_url',
+        ]));
+
+        return array_replace($defaults, self::whereIn('setting_key', array_keys($defaults))
+            ->pluck('setting_value', 'setting_key')->all());
+    }
 
     /** Settings that hold a URL rather than a number. */
     public const URL_KEYS = [

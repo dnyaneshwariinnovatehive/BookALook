@@ -17,6 +17,9 @@ class OnboardingDraft {
 
   /// Optional: set if editing an existing submitted salon.
   String? editingSalonId;
+  String? deletionRequestId;
+  String? deletionReviewNote;
+  bool deletionApproved = false;
 
   bool get isDirect => enquiryId.startsWith('direct') || enquiryId.isEmpty;
 
@@ -98,6 +101,8 @@ class OnboardingDraft {
   OnboardingDraft({
     required this.enquiryId,
     this.editingSalonId,
+    this.deletionRequestId,
+    this.deletionReviewNote,
     this.ownerName = '',
     this.ownerPhone = '',
     this.ownerEmail = '',
@@ -250,10 +255,8 @@ class OnboardingDraft {
   /// Everything the profile needs before it can go to SuperAdmin.
   ///
   /// The bar is "a customer could make a decision from this page": a name, a
-  /// description, where it is, when it is open, a way to reach the salon, and at
-  /// least one photo. Only three things are genuinely optional — the owner's
-  /// email, the GPS pin, and the service menu, which the owner can price
-  /// themselves later.
+  /// location, opening hours, a way to reach the salon, and at least one photo.
+  /// The description, owner's email, GPS pin, and service menu are optional.
   bool get isComplete => missingFields.isEmpty;
 
   /// Every required field still blank, phrased for a person. Drives both the
@@ -269,7 +272,6 @@ class OnboardingDraft {
   List<String> missingOn(int step) => switch (step) {
         0 => [
             if (salonName.trim().isEmpty) 'Salon name',
-            if (description.trim().isEmpty) 'Description',
             if (ownerName.trim().isEmpty) 'Owner name',
             if (!_isPhone(ownerPhone)) 'Owner phone (10 digits)',
             if (preferredCommercialModel.trim().isEmpty) 'Commercial model',
@@ -327,6 +329,8 @@ class OnboardingDraft {
   Map<String, dynamic> toJson() => {
         'enquiry_id': enquiryId,
         'editing_salon_id': editingSalonId,
+        'deletion_request_id': deletionRequestId,
+        'deletion_review_note': deletionReviewNote,
         'owner_name': ownerName,
         'owner_phone': ownerPhone,
         'owner_email': ownerEmail,
@@ -366,6 +370,8 @@ class OnboardingDraft {
   factory OnboardingDraft.fromJson(Map<String, dynamic> json) => OnboardingDraft(
         enquiryId: json['enquiry_id'].toString(),
         editingSalonId: json['editing_salon_id']?.toString(),
+        deletionRequestId: json['deletion_request_id']?.toString(),
+        deletionReviewNote: json['deletion_review_note']?.toString(),
         ownerName: json['owner_name'] ?? '',
         ownerPhone: json['owner_phone'] ?? '',
         ownerEmail: json['owner_email'] ?? '',

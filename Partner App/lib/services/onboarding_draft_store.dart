@@ -156,6 +156,7 @@ class OnboardingDraftStore extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> save(OnboardingDraft draft) async {
+    if (draft.deletionApproved) return;
     draft.updatedAt = DateTime.now();
     _drafts[draft.enquiryId] = draft;
     await _persist();
@@ -207,13 +208,23 @@ class OnboardingDraftStore extends ChangeNotifier with WidgetsBindingObserver {
 
     // Only sync drafts that the collaborator has finished AND explicitly queued for submission.
     // Drafts currently being filled in on device must NEVER be automatically submitted in the background.
-    final ready = pending.where((d) => d.queuedForSubmission && d.isComplete).toList();
-    if (ready.isEmpty) return;
+    final reviews = pending.where((d) => d.deletionRequestId != null).toList();
+    final ready = pending.where((d) => d.deletionRequestId == null && d.queuedForSubmission && d.isComplete).toList();
+    if (ready.isEmpty && reviews.isEmpty) return;
 
     _syncing = true;
     notifyListeners();
 
+    for (final draft in reviews) {
+      try {
+        await refreshDeletionRequest(draft);
+      } catch (_) {
+        // A pending draft stays paused when the device is offline.
+      }
+    }
+
     for (final draft in ready) {
+      if (draft.deletionRequestId != null || draft.deletionApproved) continue;
       try {
         final response = await CollaboratorApi.submit(draft);
         draft.submitted = true;
@@ -243,6 +254,21 @@ class OnboardingDraftStore extends ChangeNotifier with WidgetsBindingObserver {
     await _persist();
     _syncing = false;
     notifyListeners();
+  }
+
+  Future<void> refreshDeletionRequest(OnboardingDraft draft) async {
+    final id = draft.deletionRequestId;
+    if (id == null) return;
+    final result = await CollaboratorApi.salonDeletionRequest(id);
+    if (draft.deletionRequestId != id || draft.deletionApproved) return;
+    if (result['status'] == 'approved') {
+      draft.deletionApproved = true;
+      await discard(draft.enquiryId);
+    } else if (result['status'] == 'rejected') {
+      draft.deletionRequestId = null;
+      draft.deletionReviewNote = result['review_note']?.toString() ?? 'Super Admin declined the deletion request.';
+      await save(draft);
+    }
   }
 
   @override

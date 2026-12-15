@@ -979,9 +979,7 @@ class CollaboratorController extends Controller
             'owner_email' => 'nullable|email|max:150',
 
             'salon_name' => 'required|string|max:150',
-            // Customers are shown this instead of a phone number, so a salon
-            // with no description has nothing selling it.
-            'description' => 'required|string',
+            'description' => 'nullable|string',
             'address' => 'required|string',
             'city_id' => 'required|exists:cities,id',
             'sub_area_id' => [

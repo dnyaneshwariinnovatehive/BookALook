@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refund_ticket_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
@@ -118,7 +119,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final data = notification['data'] as Map<String, dynamic>?;
     final appointmentId = notification['appointment_id'];
 
-    if (data?['action'] == 'reschedule_appointment' && appointmentId != null) {
+    if (notification['type'] == 'refund_ticket' && data?['appointment_id'] != null) {
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => RefundTicketScreen(
+          path: "/customer/appointments/${data!['appointment_id']}/refund-ticket",
+        ),
+      ));
+    } else if (data?['action'] == 'reschedule_appointment' && appointmentId != null) {
       if (!mounted) return;
       await Navigator.push(
         context,

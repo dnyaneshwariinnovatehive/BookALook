@@ -8,11 +8,34 @@ use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Salon;
+use App\Models\SalonEnquiry;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 
 class SuperAdminCollaboratorController extends Controller
 {
+    public function destroy(string $id)
+    {
+        DB::transaction(function () use ($id) {
+            $collaborator = User::where('role', 'collaborator')->lockForUpdate()->findOrFail($id);
+            SalonEnquiry::where('assigned_collaborator_id', $id)->where('status', 'assigned')->update([
+                'assigned_collaborator_id' => null,
+                'assigned_at' => null,
+                'status' => 'new',
+            ]);
+            $collaborator->tokens()->delete();
+            $collaborator->delete();
+            AuditLogger::record(
+                action: AuditLog::COLLABORATOR_DELETED,
+                entity: $collaborator,
+                label: $collaborator->name,
+            );
+        });
+
+        return response()->json(['success' => true, 'message' => 'Collaborator deleted.']);
+    }
+
     /**
      * Fetch all collaborators along with basic stats.
      */

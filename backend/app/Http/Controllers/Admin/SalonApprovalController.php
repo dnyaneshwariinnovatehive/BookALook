@@ -162,7 +162,11 @@ class SalonApprovalController extends Controller
             $updateData['commission_opt_in'] = false;
         }
 
-        $salon->update($updateData);
+        $salon = DB::transaction(function () use ($id, $updateData) {
+            $salon = Salon::lockForUpdate()->findOrFail($id);
+            $salon->update($updateData);
+            return $salon;
+        });
 
         // The owner's next screen asks them to buy a plan, so the coins that
         // help pay for it have to be in the wallet before they get there.

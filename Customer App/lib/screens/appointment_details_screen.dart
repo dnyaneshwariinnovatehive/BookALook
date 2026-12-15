@@ -12,6 +12,7 @@ import '../widgets/invoice_actions.dart';
 import '../widgets/rating_bars.dart';
 import '../widgets/review_prompt_sheet.dart';
 import '../widgets/complaint_bottom_sheet.dart';
+import 'refund_ticket_screen.dart';
 import '../theme/app_colors.dart';
 import '../utils/error_text.dart';
 import '../utils/bottom_clearance.dart';
@@ -737,6 +738,19 @@ class _AppointmentDetailsScreenState extends State<AppointmentDetailsScreen> {
                   ),
                 ),
 
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: const Text('Refund ticket'),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => RefundTicketScreen(
+                      path: "/customer/appointments/${_booking['id']}/refund-ticket",
+                      canCreate: true,
+                    ),
+                  )),
+                ),
+              ),
               // 6. Actions (Cancel, Reschedule, QR Code)
               if (widget.isUpcoming && (needsReschedule || canCancel || canReschedule || canGenerateQr || qrNotYetOpen != null))
                 Padding(

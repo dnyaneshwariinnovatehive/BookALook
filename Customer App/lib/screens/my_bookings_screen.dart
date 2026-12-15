@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'refund_ticket_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -481,6 +482,16 @@ class MyBookingsScreenState extends State<MyBookingsScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeader(isDark),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    label: const Text('Refund tickets'),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const CustomerRefundTicketsScreen(),
+                    )),
+                  ),
+                ),
                 _buildTabBar(isDark),
                 const SizedBox(height: 4),
                 Expanded(

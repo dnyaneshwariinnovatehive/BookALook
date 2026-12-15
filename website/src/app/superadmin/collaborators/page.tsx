@@ -17,6 +17,24 @@ export default function CollaboratorManagement() {
   const [collaborators, setCollaborators] = useState<CollaboratorStat[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  async function deleteCollaborator(collaborator: CollaboratorStat) {
+    if (!window.confirm(`Delete ${collaborator.name}? Their access will be revoked and pending assignments will return to the queue.`)) return;
+    setDeleting(collaborator.id);
+    setDeleteError('');
+    try {
+      const response = await fetch(`/api/proxy/superadmin/collaborators/${collaborator.id}`, { method: 'DELETE' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Could not delete collaborator.');
+      setCollaborators((current) => current.filter((item) => item.id !== collaborator.id));
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Could not delete collaborator.');
+    } finally {
+      setDeleting(null);
+    }
+  }
 
   const [formData, setFormData] = useState({
     name: '',
@@ -201,6 +219,7 @@ export default function CollaboratorManagement() {
       {/* Collaborators List */}
       <div>
         <h2 className={ui.sectionTitle}>All collaborators</h2>
+        {deleteError && <p role="alert" className={ui.errorText}>{deleteError}</p>}
         {/* tableWrap is a local hook for this page's narrower table floor; the
             scroller itself is borrowed from salon-approval. */}
         <div className={`${styles.tableContainer} ${ui.tableWrap}`}>
@@ -212,15 +231,16 @@ export default function CollaboratorManagement() {
                 <th className={styles.th}>Email</th>
                 <th className={styles.th}>Joined Date</th>
                 <th className={styles.th} style={{ textAlign: 'right' }}>Salons Onboarded</th>
+                <th className={styles.th}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={5} className={styles.emptyState}>Loading collaborators...</td></tr>
+                <tr><td colSpan={6} className={styles.emptyState}>Loading collaborators...</td></tr>
               ) : error ? (
-                <tr><td colSpan={5} className={`${styles.emptyState} ${ui.errorText}`}>{error}</td></tr>
+                <tr><td colSpan={6} className={`${styles.emptyState} ${ui.errorText}`}>{error}</td></tr>
               ) : collaborators.length === 0 ? (
-                <tr><td colSpan={5} className={styles.emptyState}>No collaborators found.</td></tr>
+                <tr><td colSpan={6} className={styles.emptyState}>No collaborators found.</td></tr>
               ) : (
                 collaborators.map((collab) => (
                   <tr key={collab.id} className={styles.tr}>
@@ -232,6 +252,11 @@ export default function CollaboratorManagement() {
                       <span className={`${ui.countPill} ${collab.onboarded_salons_count > 0 ? ui.countPillActive : ''}`}>
                         {collab.onboarded_salons_count}
                       </span>
+                    </td>
+                    <td className={styles.td}>
+                      <button type="button" disabled={deleting !== null} onClick={() => deleteCollaborator(collab)}>
+                        {deleting === collab.id ? 'Deleting…' : 'Delete Collaborator'}
+                      </button>
                     </td>
                   </tr>
                 ))

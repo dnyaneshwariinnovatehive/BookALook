@@ -33,6 +33,7 @@ class HomeTab extends StatefulWidget {
   final String salonName;
   final String? planName;
   final int? daysRemaining;
+  final VoidCallback? onProfileTap;
 
   /// Overdue commission, for a Commission Model salon. Null otherwise.
   final CommissionDues? dues;
@@ -44,6 +45,7 @@ class HomeTab extends StatefulWidget {
     this.planName,
     this.daysRemaining,
     this.dues,
+    this.onProfileTap,
   });
 
   @override
@@ -539,9 +541,13 @@ class HomeTabState extends State<HomeTab> {
         Flexible(
           child: Row(
             children: [
-              const InitialsAvatar(
-                name: 'Admin',
-                radius: 24,
+              Tooltip(
+                message: 'Open salon profile',
+                child: InkWell(
+                  onTap: widget.onProfileTap,
+                  customBorder: const CircleBorder(),
+                  child: const InitialsAvatar(name: 'Admin', radius: 24),
+                ),
               ),
               const SizedBox(width: 12),
               Flexible(

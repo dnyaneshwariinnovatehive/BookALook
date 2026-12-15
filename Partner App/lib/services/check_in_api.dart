@@ -276,12 +276,14 @@ class Bill {
   final double total;
   final double advancePaid;
   final double balanceDue;
+  final double? onlinePaid;
 
   Bill({
     required this.lines,
     required this.total,
     required this.advancePaid,
     required this.balanceDue,
+    this.onlinePaid,
   });
 
   factory Bill.fromJson(Map<String, dynamic> json) => Bill(
@@ -291,6 +293,7 @@ class Bill {
         total: CheckInAppointment._num(json['total']),
         advancePaid: CheckInAppointment._num(json['advance_paid']),
         balanceDue: CheckInAppointment._num(json['balance_due']),
+        onlinePaid: (json['online_paid'] as num?)?.toDouble(),
       );
 }
 

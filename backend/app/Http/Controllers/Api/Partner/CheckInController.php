@@ -64,9 +64,16 @@ class CheckInController extends Controller
             return response()->json(['message' => $denied], 403);
         }
 
+        $bill = $this->checkIn->bill($appointment);
+        $bill['online_paid'] = (float) \Illuminate\Support\Facades\DB::table('payments')
+            ->where('appointment_id', $appointment->id)
+            ->where('payment_mode', 'online')
+            ->where('status', 'success')
+            ->sum('amount');
+
         return response()->json([
             'appointment' => $this->present($appointment),
-            'bill' => $this->checkIn->bill($appointment),
+            'bill' => $bill,
             'providers' => $this->checkIn->providerOptions($appointment),
             'default_serving_provider_id' => $appointment->serving_provider_id
                 ?? $appointment->appointed_provider_id,

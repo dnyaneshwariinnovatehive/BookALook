@@ -5,6 +5,7 @@ import 'package:partner_app/main.dart';
 import 'package:partner_app/screens/phone_screen.dart';
 import 'package:partner_app/screens/change_phone_screen.dart';
 import 'package:partner_app/services/account_api.dart';
+import 'package:partner_app/screens/refund_ticket_screen.dart';
 import 'package:partner_app/screens/dashboard/salon_switching.dart';
 import 'package:partner_app/screens/notifications_screen.dart';
 import 'package:partner_app/screens/help_support_screen.dart';
@@ -547,6 +548,20 @@ class MoreMenuCatalog {
                       PayrollScreen(salonId: salonData['id'].toString()),
                 ),
               );
+            },
+          ),
+          MoreMenuItem(
+            id: 'refund_tickets',
+            title: 'Refund tickets',
+            category: 'Payments & payroll',
+            subtitle: 'Reply to customer refund requests',
+            icon: Icons.receipt_long_outlined,
+            iconColor: Colors.teal,
+            keywords: const ['refund', 'tickets', 'dispute'],
+            onSelect: (ctx, salonData, _) async {
+              await Navigator.of(ctx).push(MaterialPageRoute(
+                builder: (_) => SalonRefundTicketsScreen(salonId: salonData['id'].toString()),
+              ));
             },
           ),
           MoreMenuItem(

@@ -35,8 +35,13 @@ import '../../utils/feature_flags.dart';
 
 class HomeTab extends StatefulWidget {
   final bool isGuest;
+  final VoidCallback onProfileTap;
 
-  const HomeTab({Key? key, required this.isGuest}) : super(key: key);
+  const HomeTab({
+    Key? key,
+    required this.isGuest,
+    required this.onProfileTap,
+  }) : super(key: key);
 
   @override
   _HomeTabState createState() => _HomeTabState();
@@ -578,21 +583,28 @@ class _HomeTabState extends State<HomeTab> {
       padding: const EdgeInsets.only(bottom: 2),
       child: Row(
         children: [
-          // Avatar: 50px round, purple border
-          Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppTheme.accentColor,
-                width: 1.5,
+          Semantics(
+            button: true,
+            label: 'Open profile',
+            child: InkWell(
+              onTap: widget.onProfileTap,
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppTheme.accentColor,
+                    width: 1.5,
+                  ),
+                ),
+                child: CircleAvatar(
+                  radius: 23,
+                  backgroundColor: context.colors.accentSoft,
+                  child: Icon(Icons.person, color: AppTheme.accentColor, size: 28),
+                ),
               ),
-            ),
-            child: CircleAvatar(
-              radius: 23,
-              backgroundColor: context.colors.accentSoft,
-              child: Icon(Icons.person, color: AppTheme.accentColor, size: 28),
             ),
           ),
           const SizedBox(width: 10),

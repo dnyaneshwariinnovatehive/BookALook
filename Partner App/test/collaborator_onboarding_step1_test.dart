@@ -6,10 +6,9 @@ import 'package:partner_app/theme/app_theme.dart';
 
 void main() {
   group('Step 1 Reception Number and Commercial Preference Tests', () {
-    test('OnboardingDraft does not require salonPhone / reception number on step 0', () {
+    test('OnboardingDraft accepts a blank description and reception number', () {
       final draft = OnboardingDraft(enquiryId: 'enq_test')
         ..salonName = 'Test Salon'
-        ..description = 'A lovely salon'
         ..ownerName = 'John Doe'
         ..ownerPhone = '9876543210'
         ..salonPhone = '' // empty reception number

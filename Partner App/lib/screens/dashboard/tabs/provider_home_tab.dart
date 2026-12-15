@@ -12,12 +12,14 @@ class ProviderHomeTab extends StatefulWidget {
   final Map<String, dynamic> salon;
   final Map<String, dynamic> provider;
   final Map<String, dynamic> user;
+  final VoidCallback? onProfileTap;
 
   const ProviderHomeTab({
     Key? key,
     required this.salon,
     required this.provider,
     required this.user,
+    this.onProfileTap,
   }) : super(key: key);
 
   @override
@@ -181,10 +183,14 @@ class ProviderHomeTabState extends State<ProviderHomeTab> {
               // Header
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: Colors.blueGrey,
-                    child: Text(initials, style: GoogleFonts.outfit(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+                  InkWell(
+                    onTap: widget.onProfileTap,
+                    customBorder: const CircleBorder(),
+                    child: CircleAvatar(
+                      radius: 28,
+                      backgroundColor: Colors.blueGrey,
+                      child: Text(initials, style: GoogleFonts.outfit(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+                    ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(

@@ -213,10 +213,8 @@ void main() {
         reason: 'Selected card width must match unselected card width',
       );
 
-      // Deselect the service
-      final removeButtonFinder = find.byKey(const ValueKey('remove_service_button'));
-      expect(removeButtonFinder, findsOneWidget);
-      await tester.tap(removeButtonFinder);
+      // Tapping the selected card's title removes the service.
+      await tester.tap(serviceNameFinder);
       await tester.pumpAndSettle();
 
       // Verify back to ADD button
