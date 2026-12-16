@@ -1,7 +1,8 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { Card, PageHeader, Button, formatINR } from '@/components/admin/ui';
+import { Alert, Badge, Card, EmptyState, Field, PageHeader, Button, Skeleton, formatINR, type Tone } from '@/components/admin/ui';
+import styles from './page.module.css';
 
 const statuses = {
   open: 'Open',
@@ -12,6 +13,10 @@ const statuses = {
   closed: 'Closed',
 };
 type Status = keyof typeof statuses;
+const tones: Record<Status, Tone> = {
+  open: 'info', in_review: 'accent', escalated: 'warning',
+  resolved: 'success', declined: 'danger', closed: 'neutral',
+};
 type Ticket = {
   id: string;
   appointment_id: string;
@@ -108,11 +113,11 @@ export default function RefundTicketsPage() {
 
   return (
     <>
-      <PageHeader title="Refund tickets" />
-      <Card>
-        <label>
+      <PageHeader title="Refund tickets" subtitle="Review customer requests, salon replies, and escalations." />
+      <Card title="Ticket queue" actions={<Button icon="refresh" onClick={() => setRefresh((current) => current + 1)} disabled={busy}>Refresh</Button>}>
+        <label className={styles.filter}>
           Status{' '}
-          <select value={filter} onChange={(event) => {
+          <select className={styles.input} value={filter} onChange={(event) => {
             setFilter(event.target.value);
             setPage(1);
             setResults(undefined);
@@ -120,22 +125,21 @@ export default function RefundTicketsPage() {
             <option value="">All tickets</option>
             {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-        </label>{' '}
-        <Button onClick={() => setRefresh((current) => current + 1)} disabled={busy}>Refresh</Button>
-        {listError && <p role="alert">{listError}</p>}
-        {!results && !listError && <p>Loading tickets…</p>}
-        {results?.data.length === 0 && <p>No tickets found.</p>}
+        </label>
+        {listError && <Alert tone="error">{listError}</Alert>}
+        {!results && !listError && <Skeleton height={96} />}
+        {results?.data.length === 0 && <EmptyState title="No tickets in this view" hint="Choose another status to see more tickets." />}
         {results && results.data.length > 0 && (
-          <table>
+          <div className={styles.tableWrap}><table className={styles.table}>
             <thead><tr><th>Salon</th><th>Customer</th><th>Booking date</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>{results.data.map((item) => (
               <tr key={item.id}>
                 <td>{item.salon_name}</td><td>{item.customer_name || 'Customer'}</td>
-                <td>{item.appointment_date}</td><td>{statuses[item.status]}</td>
-                <td><Button disabled={busy} onClick={() => select(item.id)}>View ticket</Button></td>
+                <td>{item.appointment_date}</td><td><Badge tone={tones[item.status]}>{statuses[item.status]}</Badge></td>
+                <td><Button size="sm" variant={selected === item.id ? 'soft' : 'secondary'} disabled={busy} onClick={() => select(item.id)}>View ticket</Button></td>
               </tr>
             ))}</tbody>
-          </table>
+          </table></div>
         )}
         {results && results.last_page > 1 && (
           <p>
@@ -146,40 +150,44 @@ export default function RefundTicketsPage() {
         )}
       </Card>
       {selected && (
-        <Card>
-          {detailError && <p role="alert">{detailError}</p>}
-          {!ticket && !detailError && <p>Loading conversation…</p>}
+        <Card className={styles.detail} title={ticket?.salon_name ?? 'Ticket details'}
+          subtitle={ticket ? `${ticket.customer_name || 'Customer'} · Appointment ${ticket.appointment_date}` : undefined}
+          actions={ticket && <Badge tone={tones[ticket.status]}>{statuses[ticket.status]}</Badge>}>
+          {detailError && <Alert tone="error">{detailError}</Alert>}
+          {!ticket && !detailError && <Skeleton height={120} />}
           {ticket && (
             <>
-              <h2>{ticket.salon_name} · {statuses[ticket.status]}</h2>
-              <p>{ticket.customer_name || 'Customer'} · Booking {ticket.appointment_id}</p>
+              <p className={styles.reference}>Booking {ticket.appointment_id}</p>
+              <section className={styles.payment}>
               <h3>Payment refunds</h3>
               {ticket.payment_refunds.length ? (
                 <ul>{ticket.payment_refunds.map((refund, index) => (
-                  <li key={index}>{formatINR(Number(refund.amount))} · {refund.status}</li>
+                  <li key={index}><strong>{formatINR(Number(refund.amount))}</strong> <Badge tone={refund.status === 'processed' ? 'success' : 'neutral'}>{refund.status.replaceAll('_', ' ')}</Badge></li>
                 ))}</ul>
               ) : <p>No payment refund recorded.</p>}
+              </section>
               <h3>Conversation</h3>
               {ticket.messages.map((entry) => (
-                <article key={entry.id}>
-                  <strong>{roles[entry.author_role] || entry.author_role}</strong>
-                  {' · '}{entry.created_at} UTC
-                  {entry.status && <> · {statuses[entry.status]}</>}
-                  <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{entry.body}</p>
+                <article key={entry.id} className={`${styles.message} ${entry.author_role === 'superadmin' ? styles.own : ''}`}>
+                  <div className={styles.messageHeader}>
+                    <strong>{roles[entry.author_role] || entry.author_role}</strong>
+                    <span>{entry.created_at} UTC</span>
+                    {entry.status && <Badge tone={tones[entry.status]}>{statuses[entry.status]}</Badge>}
+                  </div>
+                  <p>{entry.body}</p>
                 </article>
               ))}
               {ticket.status !== 'closed' && (
-                <form onSubmit={send}>
-                  <label>
-                    Update status{' '}
-                    <select value={status} disabled={busy} onChange={(event) => setStatus(event.target.value)}>
+                <form className={styles.composer} onSubmit={send}>
+                  <Field label="Update status">
+                    <select className={styles.input} aria-label="Update status" value={status} disabled={busy} onChange={(event) => setStatus(event.target.value)}>
                       <option value="">Reply only</option>
                       {ticket.allowed_statuses.map((value) => <option key={value} value={value}>{statuses[value]}</option>)}
                     </select>
-                  </label>
-                  <p><label>Message<br /><textarea rows={3} required maxLength={2000} value={message} disabled={busy}
-                    onChange={(event) => setMessage(event.target.value)} /></label></p>
-                  <Button type="submit" disabled={busy || !message.trim()}>{busy ? 'Sending…' : 'Send update'}</Button>
+                  </Field>
+                  <Field label="Message"><textarea className={styles.input} aria-label="Message" rows={4} required maxLength={2000} value={message} disabled={busy}
+                    onChange={(event) => setMessage(event.target.value)} /></Field>
+                  <Button type="submit" variant="primary" loading={busy} disabled={!message.trim()}>Send update</Button>
                 </form>
               )}
             </>

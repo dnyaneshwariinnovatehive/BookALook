@@ -1,0 +1,32 @@
+.filter { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.input {
+  padding: 9px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-color);
+  color: var(--text-heading);
+  font: inherit;
+}
+.tableWrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; text-align: left; }
+.table th, .table td { padding: 12px; border-bottom: 1px solid var(--border-color); }
+.table th { color: var(--text-heading); background: var(--surface-2); }
+.table td:last-child { white-space: nowrap; text-align: right; }
+.detail { margin-top: 20px; }
+.reference { font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+.payment, .message, .composer {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+.payment h3, .message p { margin-top: 0; }
+.payment ul { display: grid; gap: 8px; padding: 0; list-style: none; }
+.payment li, .messageHeader { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.messageHeader span { font-size: 13px; color: var(--text-muted); }
+.message p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.own { border-inline-start: 3px solid var(--accent-color); }
+.composer { display: grid; gap: 12px; justify-items: start; }
+.composer textarea { width: 100%; resize: vertical; }
+.composer > :has(textarea) { width: 100%; }

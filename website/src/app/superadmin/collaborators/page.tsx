@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Alert, Button, useConfirm } from '@/components/admin/ui';
 import styles from '../salon-approval/page.module.css';
 import ui from './page.module.css';
 
@@ -18,17 +19,26 @@ export default function CollaboratorManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [deleteError, setDeleteError] = useState('');
+  const [deleteSuccess, setDeleteSuccess] = useState('');
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
 
   async function deleteCollaborator(collaborator: CollaboratorStat) {
-    if (!window.confirm(`Delete ${collaborator.name}? Their access will be revoked and pending assignments will return to the queue.`)) return;
+    if (!(await confirm({
+      title: `Delete ${collaborator.name}?`,
+      body: 'Their sign-in access will be revoked and pending assignments will return to the queue. Previously onboarded salons will stay in the directory.',
+      confirmLabel: 'Delete collaborator',
+      tone: 'danger',
+    }))) return;
     setDeleting(collaborator.id);
     setDeleteError('');
+    setDeleteSuccess('');
     try {
       const response = await fetch(`/api/proxy/superadmin/collaborators/${collaborator.id}`, { method: 'DELETE' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Could not delete collaborator.');
       setCollaborators((current) => current.filter((item) => item.id !== collaborator.id));
+      setDeleteSuccess(`${collaborator.name} was deleted.`);
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : 'Could not delete collaborator.');
     } finally {
@@ -219,7 +229,8 @@ export default function CollaboratorManagement() {
       {/* Collaborators List */}
       <div>
         <h2 className={ui.sectionTitle}>All collaborators</h2>
-        {deleteError && <p role="alert" className={ui.errorText}>{deleteError}</p>}
+        {deleteError && <Alert tone="error" onClose={() => setDeleteError('')}>{deleteError}</Alert>}
+        {deleteSuccess && <Alert tone="success" onClose={() => setDeleteSuccess('')}>{deleteSuccess}</Alert>}
         {/* tableWrap is a local hook for this page's narrower table floor; the
             scroller itself is borrowed from salon-approval. */}
         <div className={`${styles.tableContainer} ${ui.tableWrap}`}>
@@ -254,9 +265,10 @@ export default function CollaboratorManagement() {
                       </span>
                     </td>
                     <td className={styles.td}>
-                      <button type="button" disabled={deleting !== null} onClick={() => deleteCollaborator(collab)}>
-                        {deleting === collab.id ? 'Deleting…' : 'Delete Collaborator'}
-                      </button>
+                      <Button size="sm" variant="dangerSoft" icon="trash" loading={deleting === collab.id}
+                        aria-label={`Delete ${collab.name}`} disabled={deleting !== null} onClick={() => deleteCollaborator(collab)}>
+                        {deleting === collab.id ? 'Deleting…' : 'Delete'}
+                      </Button>
                     </td>
                   </tr>
                 ))
@@ -265,6 +277,7 @@ export default function CollaboratorManagement() {
           </table>
         </div>
       </div>
+      {confirmDialog}
     </div>
   );
 }

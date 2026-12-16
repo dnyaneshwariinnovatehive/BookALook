@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../theme/app_colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:http/http.dart' as http;
@@ -37,6 +39,10 @@ String _status(String value) => switch (value) {
   'resolved' => 'Resolved',
   'declined' => 'Declined',
   'closed' => 'Closed',
+  'processed' => 'Refunded',
+  'pending' => 'Refund pending',
+  'awaiting_manual' => 'Awaiting manual refund',
+  'failed' => 'Refund failed',
   _ => value,
 };
 
@@ -46,6 +52,106 @@ String _author(String value) => switch (value) {
   'superadmin' => 'BookALook support',
   _ => value,
 };
+
+Widget _ticketPanel(BuildContext context, List<Widget> children) => Container(
+  padding: const EdgeInsets.all(16),
+  decoration: BoxDecoration(
+    color: context.colors.surface,
+    border: Border.all(color: context.colors.border),
+    borderRadius: BorderRadius.circular(18),
+  ),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: children,
+  ),
+);
+
+Widget _ticketBadge(BuildContext context, String status) {
+  final colors = context.colors;
+  final (foreground, background) = switch (status) {
+    'resolved' || 'processed' => (colors.success, colors.successBg),
+    'escalated' ||
+    'in_review' ||
+    'pending' ||
+    'awaiting_manual' => (colors.warning, colors.warningBg),
+    'declined' || 'failed' => (colors.danger, colors.dangerBg),
+    _ => (colors.textSecondary, colors.surfaceMuted),
+  };
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      _status(status),
+      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+        color: foreground,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
+}
+
+String _ticketDate(Object? stamp) {
+  final text = stamp?.toString() ?? '';
+  final date = DateTime.tryParse(text.endsWith('Z') ? text : '${text}Z');
+  return date == null
+      ? text
+      : DateFormat('d MMM, h:mm a').format(date.toLocal());
+}
+
+Widget _ticketMessage(
+  BuildContext context,
+  Map<String, dynamic> entry,
+  String ownRole,
+) {
+  final mine = entry['author_role'] == ownRole;
+  final status = entry['status'] as String?;
+  return Align(
+    alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+    child: FractionallySizedBox(
+      widthFactor: 0.92,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: mine ? context.colors.accentSoft : context.colors.surface,
+          border: Border.all(color: context.colors.border),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  mine ? 'You' : _author(entry['author_role'].toString()),
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+                Text(
+                  _ticketDate(entry['created_at']),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: context.colors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(entry['body'].toString()),
+            if (status != null) ...[
+              const SizedBox(height: 8),
+              _ticketBadge(context, status),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
 
 /// A conversation about a booking and its recorded payment refunds.
 class RefundTicketScreen extends StatefulWidget {
@@ -88,7 +194,7 @@ class _RefundTicketScreenState extends State<RefundTicketScreen> {
     try {
       final result = await _request(
         creating ? widget.path : '${widget.path}/reply',
-        {'message': message, if (_nextStatus != null) 'status': _nextStatus!},
+        {'message': message, 'status': ?_nextStatus},
       );
       if (!mounted) return;
       _message.clear();
@@ -111,6 +217,7 @@ class _RefundTicketScreenState extends State<RefundTicketScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.colors.surfaceMuted,
       appBar: AppBar(
         title: const Text('Refund ticket'),
         actions: [
@@ -148,91 +255,129 @@ class _RefundTicketScreenState extends State<RefundTicketScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               if (ticket == null)
-                const Text(
-                  'Tell the salon why you’re requesting a refund. You can track replies here.',
-                )
-              else ...[
-                Text(
-                  ticket['salon_name'].toString(),
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                Text('Status: ${_status(status!)}'),
-                const SizedBox(height: 12),
-                Text(
-                  'Payment refunds',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                if (refunds.isEmpty) const Text('No payment refund recorded.'),
-                for (final refund in refunds)
-                  Text(
-                    '₹${refund['amount']} · ${_status(refund['status'].toString())}',
+                _ticketPanel(context, [
+                  Icon(
+                    Icons.receipt_long_outlined,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
-                const Divider(height: 32),
-                for (final entry in messages)
-                  Card(
-                    child: ListTile(
-                      title: Text(_author(entry['author_role'].toString())),
-                      subtitle: Text(
-                        '${entry['created_at']} UTC\n'
-                        '${entry['body']}'
-                        '${entry['status'] == null ? '' : '\nStatus: ${_status(entry['status'].toString())}'}',
+                  const SizedBox(height: 10),
+                  Text(
+                    'Request a refund',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Tell the salon what happened. You can follow their replies here.',
+                  ),
+                ])
+              else ...[
+                _ticketPanel(context, [
+                  Text(
+                    ticket['customer_name']?.toString() ?? 'Customer',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 6),
+                  Text('Appointment · ${ticket['appointment_date']}'),
+                  const SizedBox(height: 10),
+                  _ticketBadge(context, status!),
+                ]),
+                const SizedBox(height: 12),
+                _ticketPanel(context, [
+                  Text(
+                    'Payment refunds',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  if (refunds.isEmpty)
+                    const Text('No payment refund recorded.'),
+                  for (final refund in refunds)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '₹${refund['amount']}',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          _ticketBadge(context, refund['status'].toString()),
+                        ],
                       ),
                     ),
-                  ),
+                ]),
+                const SizedBox(height: 18),
+                Text(
+                  'Conversation',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                for (final entry in messages)
+                  _ticketMessage(context, entry, 'salon'),
               ],
               if ((ticket == null && widget.canCreate) ||
                   (ticket != null && status != 'closed')) ...[
                 const SizedBox(height: 16),
-                if (statuses.isNotEmpty)
-                  DropdownButtonFormField<String>(
-                    initialValue: _nextStatus ?? '',
-                    decoration: const InputDecoration(
-                      labelText: 'Update ticket status',
-                    ),
-                    items: [
-                      const DropdownMenuItem(
-                        value: '',
-                        child: Text('Reply only'),
+                _ticketPanel(context, [
+                  Text(
+                    'Send an update',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  if (statuses.isNotEmpty)
+                    DropdownButtonFormField<String>(
+                      key: ValueKey(status),
+                      initialValue: _nextStatus ?? '',
+                      decoration: const InputDecoration(
+                        labelText: 'Update ticket status',
                       ),
-                      for (final option in statuses)
-                        DropdownMenuItem(
-                          value: option,
-                          child: Text(_status(option)),
+                      items: [
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('Reply only'),
                         ),
-                    ],
-                    onChanged: _sending
+                        for (final option in statuses)
+                          DropdownMenuItem(
+                            value: option,
+                            child: Text(_status(option)),
+                          ),
+                      ],
+                      onChanged: _sending
+                          ? null
+                          : (value) {
+                              setState(
+                                () => _nextStatus = value == '' ? null : value,
+                              );
+                            },
+                    ),
+                  TextField(
+                    controller: _message,
+                    enabled: !_sending,
+                    minLines: 2,
+                    maxLines: 5,
+                    maxLength: 2000,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(),
+                      labelText: ticket == null
+                          ? 'Reason for request'
+                          : 'Message',
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: _sending || _message.text.trim().isEmpty
                         ? null
-                        : (value) {
-                            setState(
-                              () => _nextStatus = value == '' ? null : value,
-                            );
-                          },
+                        : () => _send(ticket == null),
+                    child: Text(
+                      _sending
+                          ? 'Sending…'
+                          : ticket == null
+                          ? 'Open refund ticket'
+                          : 'Send update',
+                    ),
                   ),
-                TextField(
-                  controller: _message,
-                  enabled: !_sending,
-                  minLines: 2,
-                  maxLines: 5,
-                  maxLength: 2000,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: ticket == null
-                        ? 'Reason for request'
-                        : 'Message',
-                  ),
-                ),
-                FilledButton(
-                  onPressed: _sending || _message.text.trim().isEmpty
-                      ? null
-                      : () => _send(ticket == null),
-                  child: Text(
-                    _sending
-                        ? 'Sending…'
-                        : ticket == null
-                        ? 'Open refund ticket'
-                        : 'Send update',
-                  ),
-                ),
+                ]),
               ],
             ],
           );
@@ -266,6 +411,7 @@ class _SalonRefundTicketsScreenState extends State<SalonRefundTicketsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: context.colors.surfaceMuted,
       appBar: AppBar(
         title: const Text('Refund tickets'),
         actions: [
@@ -293,27 +439,62 @@ class _SalonRefundTicketsScreenState extends State<SalonRefundTicketsScreen> {
           final page = snapshot.data!;
           final tickets = (page['data'] as List).cast<Map<String, dynamic>>();
           return ListView(
+            padding: const EdgeInsets.all(16),
             children: [
               if (tickets.isEmpty)
-                const ListTile(title: Text('No refund tickets.')),
+                _ticketPanel(context, [
+                  const Icon(Icons.receipt_long_outlined),
+                  const SizedBox(height: 8),
+                  Text(
+                    'No refund tickets yet',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Customer requests for this salon will appear here.',
+                  ),
+                ]),
               for (final ticket in tickets)
-                ListTile(
-                  title: Text(
-                    ticket['customer_name']?.toString() ?? 'Customer',
+                Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  clipBehavior: Clip.antiAlias,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(color: context.colors.border),
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  subtitle: Text(
-                    '${ticket['appointment_date']} · ${_status(ticket['status'].toString())}',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () async {
-                    await Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            RefundTicketScreen(path: '$_path/${ticket['id']}'),
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.receipt_long_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    title: Text(
+                      ticket['customer_name']?.toString() ?? 'Customer',
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 5, bottom: 4),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 5,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(ticket['appointment_date'].toString()),
+                          _ticketBadge(context, ticket['status'].toString()),
+                        ],
                       ),
-                    );
-                    if (mounted) _goTo(_page);
-                  },
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => RefundTicketScreen(
+                            path: '$_path/${ticket['id']}',
+                          ),
+                        ),
+                      );
+                      if (mounted) _goTo(_page);
+                    },
+                  ),
                 ),
               if ((page['last_page'] as int) > 1)
                 Row(

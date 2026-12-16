@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import '../services/check_in_api.dart';
 import '../theme/app_theme.dart';
+import '../theme/app_colors.dart';
 import '../widgets/initials_avatar.dart';
 import 'collect_payment_sheet.dart';
 
@@ -116,9 +118,9 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scrollController) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
           children: [
@@ -127,7 +129,7 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: context.colors.border,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -150,12 +152,12 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
                     _buildProviderPicker(),
                     if (!widget.target.canStart && widget.target.blockedReason != null) ...[
                       const SizedBox(height: 16),
-                      _buildNotice(widget.target.blockedReason!, AppTheme.lightWarning),
+                      _buildNotice(widget.target.blockedReason!, context.colors.warning),
                     ],
                   ],
                   if (_error != null) ...[
                     const SizedBox(height: 16),
-                    _buildNotice(_error!, AppTheme.lightDanger),
+                    _buildNotice(_error!, context.colors.danger),
                   ],
                 ],
               ),
@@ -184,7 +186,7 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
                     if (_apt.customerPhone != null && _apt.customerPhone!.isNotEmpty)
                       _apt.customerPhone!,
                   ].join(' · '),
-                  style: GoogleFonts.outfit(fontSize: 13, color: Colors.grey.shade600),
+                  style: GoogleFonts.outfit(fontSize: 13, color: context.colors.textSecondary),
                 ),
               ],
             ),
@@ -193,33 +195,46 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
       );
 
   Widget _paymentBadge() {
+    final colors = context.colors;
     final paidOnline = (_bill.onlinePaid ?? 0) > 0;
     final hasBalance = _bill.balanceDue > 0;
-    final label = paidOnline
-        ? (hasBalance ? 'Paid online · Balance due at salon' : 'Paid online')
-        : _apt.status == 'pending_payment'
-            ? 'Online payment pending'
-            : _bill.onlinePaid == null
-                ? 'Check payment breakdown'
-                : (hasBalance ? 'Pay at salon' : 'No payment due');
-    final color = paidOnline ? Colors.green.shade800 : Colors.blue.shade800;
+    final money = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
+    final orange = Theme.of(context).brightness == Brightness.dark
+        ? colors.warning
+        : const Color(0xFF9A4200);
 
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Chip(
-        avatar: Icon(paidOnline ? Icons.verified_outlined : Icons.payments_outlined,
-            size: 17, color: color),
-        label: Text(label, style: GoogleFonts.outfit(color: color, fontWeight: FontWeight.w600)),
-        backgroundColor: paidOnline ? Colors.green.shade50 : Colors.blue.shade50,
-        side: BorderSide.none,
-      ),
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        if (paidOnline)
+          _paymentChip(Icons.verified_outlined, 'Paid online · ${money.format(_bill.onlinePaid)}',
+            colors.success, colors.successBg),
+        if (_apt.status == 'pending_payment')
+          _paymentChip(Icons.schedule, 'Online payment pending', colors.info, colors.infoBg)
+        else if (hasBalance)
+          _paymentChip(Icons.payments_outlined,
+            '${paidOnline ? 'Balance due at salon' : 'Pay at salon'} · ${money.format(_bill.balanceDue)}',
+            orange, colors.warningBg)
+        else if (!paidOnline)
+          _paymentChip(Icons.receipt_long_outlined, 'No payment due', colors.textSecondary, colors.surfaceMuted),
+      ],
+    );
+  }
+
+  Widget _paymentChip(IconData icon, String label, Color foreground, Color background) {
+    return Chip(
+      avatar: Icon(icon, size: 17, color: foreground),
+      label: Text(label, style: GoogleFonts.outfit(color: foreground, fontWeight: FontWeight.w600)),
+      backgroundColor: background,
+      side: BorderSide.none,
     );
   }
 
   Widget _buildServices() => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.grey.shade50,
+          color: context.colors.surfaceMuted,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
@@ -242,7 +257,7 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
             const Divider(height: 16),
             _amountRow('Total', _bill.total, bold: true),
             const SizedBox(height: 4),
-            _amountRow('Advance already paid', _bill.advancePaid, color: Colors.green.shade700),
+            _amountRow('Advance already paid', _bill.advancePaid, color: context.colors.success),
             const SizedBox(height: 4),
             _amountRow('To collect at the counter', _bill.balanceDue,
                 bold: true, color: AppTheme.accentColor),
@@ -253,7 +268,7 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
   Widget _amountRow(String label, double amount, {bool bold = false, Color? color}) => Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: GoogleFonts.outfit(fontSize: 13, color: Colors.grey.shade700)),
+          Flexible(child: Text(label, style: GoogleFonts.outfit(fontSize: 13, color: context.colors.textSecondary))),
           Text('₹${amount.toStringAsFixed(2)}',
               style: GoogleFonts.outfit(
                 fontSize: bold ? 16 : 14,
@@ -267,7 +282,7 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
     final providers = widget.target.providers;
 
     if (providers.isEmpty) {
-      return _buildNotice('This salon has no active staff to assign.', AppTheme.lightWarning);
+      return _buildNotice('This salon has no active staff to assign.', context.colors.warning);
     }
 
     return Column(
@@ -278,13 +293,13 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
         Text(
           'Booked with ${_apt.bookedProviderName}. Change it if someone else is taking over — '
           'their commission follows the change.',
-          style: GoogleFonts.outfit(fontSize: 12, color: Colors.grey.shade600),
+          style: GoogleFonts.outfit(fontSize: 12, color: context.colors.textSecondary),
         ),
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.grey.shade300),
+            border: Border.all(color: context.colors.border),
             borderRadius: BorderRadius.circular(12),
           ),
           child: DropdownButtonHideUnderline(
@@ -309,7 +324,7 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
                             if (p.isBookedProvider)
                               _tag('Booked for this', AppTheme.accentColor)
                             else if (!p.canPerformAll)
-                              _tag('Not trained', AppTheme.lightWarning),
+                              _tag('Not trained', context.colors.warning),
                           ],
                         ),
                       ))
@@ -322,7 +337,7 @@ class _CheckInConfirmSheetState extends State<CheckInConfirmSheet> {
           _buildNotice(
             'This job will be credited to the staff member you picked, not '
             '${_apt.bookedProviderName}.',
-            AppTheme.lightWarning,
+            context.colors.warning,
           ),
         ],
       ],
