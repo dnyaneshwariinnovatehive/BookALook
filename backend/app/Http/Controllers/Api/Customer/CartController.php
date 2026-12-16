@@ -11,6 +11,7 @@ use App\Services\AvailabilityService;
 use App\Services\CartPricingService;
 use App\Support\GenderFocus;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class CartController extends Controller
@@ -30,6 +31,7 @@ class CartController extends Controller
             ->where('customer_id', $request->user()->id)
             ->where('salon_id', $salon_id)
             ->where('status', 'active')
+            ->has('items')
             ->first();
 
         if (!$cart) {
@@ -55,6 +57,7 @@ class CartController extends Controller
         $cart = Cart::with(['items.service.template', 'items.combo.services.template', 'items.preferredProvider.user', 'salon'])
             ->where('customer_id', $request->user()->id)
             ->where('status', 'active')
+            ->has('items')
             ->first();
 
         if (!$cart) {
@@ -235,12 +238,46 @@ class CartController extends Controller
             ], 422);
         }
 
-        // Enforce single active cart rule
-        $activeCart = Cart::with('salon')->where('customer_id', $request->user()->id)
-            ->where('status', 'active')
-            ->first();
-            
-        if ($activeCart && $activeCart->salon_id != $salon_id) {
+        return $this->mutateCart($request, fn () => $this->addValidatedItem($request, $salon_id));
+    }
+
+    // Lock the customer even when no cart exists yet, so two simultaneous
+    // adds cannot start carts at different salons.
+    private function mutateCart(Request $request, callable $change)
+    {
+        return DB::transaction(function () use ($request, $change) {
+            $request->user()->newQuery()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+
+            return $change();
+        });
+    }
+
+    private function addValidatedItem(Request $request, $salon_id)
+    {
+        $service = $combo = null;
+        if ($request->service_id) {
+            $service = Service::where('salon_id', $salon_id)->where('is_active', true)
+                ->whereHas('template', fn ($q) => $q->where('is_active', true))
+                ->find($request->service_id);
+            if (!$service) {
+                return response()->json(['message' => 'This service is no longer available.'], 422);
+            }
+        } else {
+            $combo = Combo::with('services.template')->where('salon_id', $salon_id)
+                ->where('is_active', true)->find($request->combo_id);
+            if (!$combo) {
+                return response()->json(['message' => 'Combo not found.'], 404);
+            }
+        }
+
+        // Older clients can encounter empty active carts left by previous removals.
+        $active = Cart::where('customer_id', $request->user()->id)->where('status', 'active');
+        foreach ((clone $active)->with(['items.service.template', 'items.combo'])->get() as $existing) {
+            $this->purgeRetiredItems($existing);
+        }
+        (clone $active)->doesntHave('items')->delete();
+        $activeCart = $active->where('salon_id', '!=', $salon_id)->first();
+        if ($activeCart) {
             return response()->json([
                 'message' => 'Your cart contains items from another salon.',
                 'different_salon' => true,
@@ -253,19 +290,6 @@ class CartController extends Controller
         );
 
         if ($request->service_id) {
-            // Validate that the service is active, not retired/trashed, and belongs to an active template
-            $activeService = Service::where('salon_id', $salon_id)
-                ->where('is_active', true)
-                ->whereHas('template', function ($q) {
-                    $q->where('is_active', true);
-                })
-                ->find($request->service_id);
-
-            if (! $activeService) {
-                return response()->json([
-                    'message' => 'This service is no longer available.',
-                ], 422);
-            }
             // Check if this service is already included in an existing combo in the cart
             $existingComboWithService = CartItem::where('cart_id', $cart->id)
                 ->whereNotNull('combo_id')
@@ -331,12 +355,6 @@ class CartController extends Controller
                 }
             }
         } else {
-            // Direct combo packages
-            $combo = Combo::with('services.template')->find($request->combo_id);
-            if (!$combo) {
-                return response()->json(['message' => 'Combo not found.'], 404);
-            }
-
             // Check if cart already has individual services that are part of this combo
             $comboServiceIds = $combo->services->pluck('id')->all();
 
@@ -418,49 +436,55 @@ class CartController extends Controller
      */
     public function updateItemQuantity(Request $request, $cart_item_id)
     {
-        $validator = Validator::make($request->all(), [
-            'quantity' => 'required|integer|min:0',
-        ]);
+        return $this->mutateCart($request, function () use ($request, $cart_item_id) {
+            $validator = Validator::make($request->all(), [
+                'quantity' => 'required|integer|min:0',
+            ]);
 
-        if ($validator->fails()) {
-            return response()->json(['errors' => $validator->errors()], 422);
-        }
+            if ($validator->fails()) {
+                return response()->json(['errors' => $validator->errors()], 422);
+            }
 
-        $item = CartItem::whereHas('cart', function ($q) use ($request) {
-            $q->where('customer_id', $request->user()->id);
-        })->find($cart_item_id);
+            $item = CartItem::whereHas('cart', function ($q) use ($request) {
+                $q->where('customer_id', $request->user()->id)->where('status', 'active');
+            })->find($cart_item_id);
 
-        if (!$item) {
-            return response()->json(['message' => 'Cart item not found.'], 404);
-        }
+            if (!$item) {
+                return response()->json(['message' => 'Cart item not found.'], 404);
+            }
 
-        // Services and combos alike are one each.
-        if ((int) $request->quantity > 1) {
+            // Services and combos alike are one each.
+            if ((int) $request->quantity > 1) {
+                return response()->json([
+                    'message' => $item->combo_id !== null
+                        ? 'A combo can only be added once.'
+                        : 'Individual services cannot have a quantity greater than 1.',
+                    'errors' => [
+                        'quantity' => ['The quantity must be 1.']
+                    ]
+                ], 422);
+            }
+
+            $cart = $item->cart;
+
+            if ($request->quantity <= 0) {
+                $item->delete();
+                if (!$cart->items()->exists()) {
+                    $cart->delete();
+                    return response()->json(['message' => 'Cart updated.', 'cart' => null]);
+                }
+            } else {
+                $item->quantity = $request->quantity;
+                $item->save();
+            }
+
+            $cart->load(['items.service.template', 'items.combo.services.template', 'items.preferredProvider.user']);
+
             return response()->json([
-                'message' => $item->combo_id !== null
-                    ? 'A combo can only be added once.'
-                    : 'Individual services cannot have a quantity greater than 1.',
-                'errors' => [
-                    'quantity' => ['The quantity must be 1.']
-                ]
-            ], 422);
-        }
-
-        $cart = $item->cart;
-
-        if ($request->quantity <= 0) {
-            $item->delete();
-        } else {
-            $item->quantity = $request->quantity;
-            $item->save();
-        }
-
-        $cart->load(['items.service.template', 'items.combo.services.template', 'items.preferredProvider.user']);
-
-        return response()->json([
-            'message' => 'Cart updated.',
-            'cart' => $this->withSummary($cart),
-        ]);
+                'message' => 'Cart updated.',
+                'cart' => $this->withSummary($cart),
+            ]);
+        });
     }
 
     /**
@@ -468,17 +492,20 @@ class CartController extends Controller
      */
     public function removeItem(Request $request, $cart_item_id)
     {
-        $item = CartItem::whereHas('cart', function ($q) use ($request) {
-            $q->where('customer_id', $request->user()->id);
-        })->find($cart_item_id);
+        return $this->mutateCart($request, function () use ($request, $cart_item_id) {
+            $item = CartItem::whereHas('cart', function ($q) use ($request) {
+                $q->where('customer_id', $request->user()->id)->where('status', 'active');
+            })->find($cart_item_id);
 
-        if (!$item) {
-            return response()->json(['message' => 'Cart item not found.'], 404);
-        }
+            if (!$item) {
+                return response()->json(['message' => 'Cart item not found.'], 404);
+            }
 
-        $item->delete();
+            $item->delete();
+            Cart::whereKey($item->cart_id)->doesntHave('items')->delete();
 
-        return response()->json(['message' => 'Item removed from cart.']);
+            return response()->json(['message' => 'Item removed from cart.']);
+        });
     }
 
     /**
@@ -486,17 +513,14 @@ class CartController extends Controller
      */
     public function clearCart(Request $request, $salon_id)
     {
-        $cart = Cart::where('customer_id', $request->user()->id)
-            ->where('salon_id', $salon_id)
-            ->where('status', 'active')
-            ->first();
+        return $this->mutateCart($request, function () use ($request, $salon_id) {
+            Cart::where('customer_id', $request->user()->id)
+                ->where('salon_id', $salon_id)
+                ->where('status', 'active')
+                ->delete();
 
-        if ($cart) {
-            $cart->items()->delete();
-            $cart->delete();
-        }
-
-        return response()->json(['message' => 'Cart cleared.']);
+            return response()->json(['message' => 'Cart cleared.']);
+        });
     }
 
     /**
@@ -504,15 +528,12 @@ class CartController extends Controller
      */
     public function clearGlobalCart(Request $request)
     {
-        $cart = Cart::where('customer_id', $request->user()->id)
-            ->where('status', 'active')
-            ->first();
+        return $this->mutateCart($request, function () use ($request) {
+            Cart::where('customer_id', $request->user()->id)
+                ->where('status', 'active')
+                ->delete();
 
-        if ($cart) {
-            $cart->items()->delete();
-            $cart->delete();
-        }
-
-        return response()->json(['message' => 'Global cart cleared.']);
+            return response()->json(['message' => 'Global cart cleared.']);
+        });
     }
 }

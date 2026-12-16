@@ -25,6 +25,25 @@ class CityScopedDirectoryTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function test_browsing_without_a_selection_has_no_default_even_after_login(): void
+    {
+        [$first, $city] = $this->givenSalonInItsOwnCity();
+        [$second] = $this->givenSalonInItsOwnCity();
+        $customer = $this->givenCustomer();
+        $customer->forceFill(['city_id' => $city->id])->save();
+
+        foreach ([false, true] as $signedIn) {
+            if ($signedIn) {
+                $this->actingAs($customer, 'sanctum');
+            }
+            $list = $this->getJson('/api/customer/salons?all_cities=1')
+                ->assertOk()->assertJsonPath('city', null)->json('salons');
+            $this->assertContains($first->id, array_column($list, 'id'));
+            $this->assertContains($second->id, array_column($list, 'id'));
+            $this->getJson('/api/customer/combos?all_cities=1')->assertOk()->assertJsonPath('city', null);
+        }
+    }
+
     public function test_the_directory_only_shows_salons_in_the_asked_for_city(): void
     {
         [$here, $cityA] = $this->givenSalonInItsOwnCity();

@@ -114,6 +114,94 @@ class CartDuplicatePreventionTest extends TestCase
         $this->combo->services()->attach($this->serviceB->id, ['combo_special_price' => 250.0]);
     }
 
+    private function addFromSecondSalon()
+    {
+        $other = $this->salon->replicate();
+        $other->slug .= '-second';
+        $other->save();
+        $this->activateSalon($other);
+        $service = $this->serviceA->replicate();
+        $service->is_active = true;
+        $service->salon_id = $other->id;
+        $service->save();
+
+        return $this->postJson("/api/customer/salons/{$other->id}/cart/items", ['service_id' => $service->id]);
+    }
+
+    public function test_removing_last_service_allows_switching_salons(): void
+    {
+        $this->actingAs($this->customer, 'sanctum');
+        $cart = $this->postJson("/api/customer/salons/{$this->salon->id}/cart/items", [
+            'service_id' => $this->serviceA->id,
+        ])->assertOk()->json('cart');
+        $this->deleteJson('/api/customer/cart/items/'.$cart['items'][0]['id'])->assertOk();
+        $this->getJson('/api/customer/cart')->assertJsonPath('cart', null);
+        $next = $this->addFromSecondSalon()->assertOk()->json('cart');
+        $this->getJson('/api/customer/cart')->assertJsonPath('cart.id', $next['id'])->assertJsonCount(1, 'cart.items');
+        $this->assertDatabaseMissing('carts', ['id' => $cart['id']]);
+    }
+
+    public function test_remaining_service_still_requires_confirmation(): void
+    {
+        $this->actingAs($this->customer, 'sanctum');
+        $path = "/api/customer/salons/{$this->salon->id}/cart/items";
+        $id = $this->postJson($path, ['service_id' => $this->serviceA->id])->json('cart.items.0.id');
+        $this->postJson($path, ['service_id' => $this->serviceB->id])->assertOk();
+        $this->deleteJson("/api/customer/cart/items/$id")->assertOk();
+        $this->addFromSecondSalon()->assertConflict()->assertJsonPath('different_salon', true);
+        $this->getJson('/api/customer/cart')->assertJsonPath('cart.items.0.service_id', $this->serviceB->id);
+    }
+
+    public function test_old_empty_cart_does_not_block_another_salon(): void
+    {
+        $this->actingAs($this->customer, 'sanctum');
+        $empty = Cart::create(['customer_id' => $this->customer->id, 'salon_id' => $this->salon->id, 'status' => 'active']);
+        $this->addFromSecondSalon()->assertOk();
+        $this->assertDatabaseMissing('carts', ['id' => $empty->id]);
+    }
+
+    public function test_retired_service_does_not_block_another_salon(): void
+    {
+        $this->actingAs($this->customer, 'sanctum');
+        $this->postJson("/api/customer/salons/{$this->salon->id}/cart/items", ['service_id' => $this->serviceA->id])->assertOk();
+        $this->serviceA->update(['is_active' => false]);
+        $this->addFromSecondSalon()->assertOk();
+    }
+
+    public function test_zero_quantity_removes_last_combo_and_allows_switching(): void
+    {
+        $this->actingAs($this->customer, 'sanctum');
+        $id = $this->postJson("/api/customer/salons/{$this->salon->id}/cart/items", ['combo_id' => $this->combo->id])
+            ->assertOk()->json('cart.items.0.id');
+        $this->patchJson("/api/customer/cart/items/$id", ['quantity' => 0])->assertOk()->assertJsonPath('cart', null);
+        $this->addFromSecondSalon()->assertOk();
+    }
+
+    public function test_both_clear_routes_release_the_salon_and_remove_combo_lines(): void
+    {
+        $this->actingAs($this->customer, 'sanctum');
+        $path = "/api/customer/salons/{$this->salon->id}/cart";
+        foreach ([$path, '/api/customer/cart'] as $clearPath) {
+            $id = $this->postJson("$path/items", ['combo_id' => $this->combo->id])->assertOk()->json('cart.id');
+            $this->deleteJson($clearPath)->assertOk();
+            $this->assertDatabaseMissing('cart_items', ['cart_id' => $id]);
+            $this->getJson($path)->assertJsonPath('cart', null);
+            $this->getJson('/api/customer/cart')->assertJsonPath('cart', null);
+        }
+        $this->addFromSecondSalon()->assertOk();
+    }
+
+    public function test_invalid_service_or_disabled_combo_does_not_create_a_cart(): void
+    {
+        $this->actingAs($this->customer, 'sanctum');
+        $path = "/api/customer/salons/{$this->salon->id}/cart/items";
+        $this->serviceA->update(['is_active' => false]);
+        $this->combo->update(['is_active' => false]);
+        $this->postJson($path, ['service_id' => $this->serviceA->id])->assertUnprocessable();
+        $this->postJson($path, ['combo_id' => $this->combo->id])->assertNotFound();
+        $this->assertDatabaseMissing('carts', ['customer_id' => $this->customer->id]);
+    }
+
     public function test_first_add_creates_one_cart_line_with_quantity_one(): void
     {
         $response = $this->actingAs($this->customer, 'sanctum')

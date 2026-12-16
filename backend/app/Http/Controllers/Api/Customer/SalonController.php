@@ -659,6 +659,11 @@ class SalonController extends Controller
      */
     private function resolveCity(Request $request): ?City
     {
+        // Browsing without a selection must not silently choose a market.
+        if ($request->boolean('all_cities') && !$request->filled('city_id')) {
+            return null;
+        }
+
         if ($request->filled('city_id')) {
             $chosen = City::find($request->city_id);
 
