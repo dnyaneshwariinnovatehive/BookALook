@@ -1,7 +1,9 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
-import { Button, Card, Field, PageHeader, useConfirm } from '@/components/admin/ui';
+import { useEffect, useState } from 'react';
+import { Alert, Avatar, Badge, Button, Card, EmptyState, Field, PageHeader, Pagination, Segmented, Skeleton, ui, useConfirm } from '@/components/admin/ui';
+
+import styles from './page.module.css';
 
 type Decision = 'approved' | 'rejected';
 type Status = 'pending' | Decision;
@@ -17,7 +19,7 @@ type DeletionRequest = {
   status: Status;
   created_at: string;
 };
-type Results = { data: DeletionRequest[]; last_page: number };
+type Results = { data: DeletionRequest[]; last_page: number; total: number };
 const base = '/api/proxy/superadmin/salon-deletion-requests';
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -27,12 +29,22 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return result;
 }
 
+const labels = { pending: 'Pending', approved: 'Approved', rejected: 'Declined' } as const;
+const tones = { pending: 'warning', approved: 'success', rejected: 'danger' } as const;
+
+function impact(item: DeletionRequest) {
+  if (item.local_draft_id) return 'The draft will be deleted from the collaborator’s device when it next syncs.';
+  if (item.enquiry_id) return 'This permanently deletes the enquiry and any linked salon draft and photos.';
+  return 'This permanently deletes the salon draft and its photos.';
+}
+
 export default function SalonDeletionRequestsPage() {
   const [status, setStatus] = useState<Status>('pending');
   const [page, setPage] = useState(1);
   const [results, setResults] = useState<Results>();
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [selected, setSelected] = useState<DeletionRequest>();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,7 +54,8 @@ export default function SalonDeletionRequestsPage() {
     const controller = new AbortController();
     request<Results>(`${base}?status=${status}&page=${page}`, { signal: controller.signal })
       .then((result) => {
-        if (page > result.last_page) setPage(result.last_page);
+        if (controller.signal.aborted) return;
+        if (page > result.last_page) return setPage(result.last_page);
         setResults(result);
       })
       .catch((failure) => {
@@ -57,11 +70,9 @@ export default function SalonDeletionRequestsPage() {
     setError('');
     try {
       if (decision === 'approved' && !await confirm({
-        title: 'Permanently delete this salon draft?',
+        title: `Approve deletion for ${selected.salon_name}?`,
         tone: 'danger',
-        body: selected.local_draft_id
-          ? 'The collaborator’s device will remove the local draft when it next syncs.'
-          : 'The salon draft and linked enquiry will be permanently removed.',
+        body: impact(selected),
         confirmLabel: 'Approve deletion',
       })) return;
       await request(`${base}/${selected.id}/review`, {
@@ -69,6 +80,8 @@ export default function SalonDeletionRequestsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ decision, note: note.trim() || null }),
       });
+      setSuccess(`${selected.salon_name} — deletion request ${labels[decision].toLowerCase()}.`);
+      setResults(undefined);
       setSelected(undefined);
       setNote('');
       setRevision((value) => value + 1);
@@ -79,72 +92,107 @@ export default function SalonDeletionRequestsPage() {
     }
   }
 
+  function resetView(nextStatus = status, nextPage = page) {
+    setStatus(nextStatus);
+    setPage(nextPage);
+    setSelected(undefined);
+    setNote('');
+    setError('');
+    setSuccess('');
+    setResults(undefined);
+    setRevision((value) => value + 1);
+  }
+
   return (
     <>
-      <PageHeader title="Salon Deletion Requests" />
-      <Card>
-        <label>
-          Status{' '}
-          <select value={status} disabled={busy} onChange={(event) => {
-            setStatus(event.target.value as Status);
-            setPage(1);
-            setResults(undefined);
-            setSelected(undefined);
-            setError('');
-          }}>
-            <option value="pending">Pending</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Declined</option>
-          </select>
-        </label>{' '}
-        <Button disabled={busy} onClick={() => {
-          setError('');
-          setRevision((value) => value + 1);
-        }}>Refresh</Button>
-        {error && <p role="alert">{error}</p>}
-        {!results && !error && <p>Loading requests…</p>}
-        {results?.data.length === 0 && <p>No requests in this view.</p>}
-        {results?.data.map((item) => (
-          <article key={item.id}>
-            <h2>{item.salon_name}</h2>
-            <p>{item.collaborator_name} · {item.created_at} UTC</p>
-            <p>{item.local_draft_id ? 'Saved on collaborator’s device' : item.salon_id ? 'Submitted salon draft' : 'Assigned enquiry'}</p>
-            <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.reason}</p>
-            {item.review_note && <p>{item.review_note}</p>}
-            {item.status === 'pending' && (
-              <Button disabled={busy} onClick={() => {
-                setNote('');
-                setError('');
-                setSelected(item);
-              }}>Review request</Button>
-            )}
-            <hr />
-          </article>
-        ))}
-        {results && results.last_page > 1 && (
-          <p>
-            <Button disabled={page <= 1 || busy} onClick={() => setPage(page - 1)}>Previous</Button>
-            {' '}Page {page} of {results.last_page}{' '}
-            <Button disabled={page >= results.last_page || busy} onClick={() => setPage(page + 1)}>Next</Button>
-          </p>
-        )}
-      </Card>
-      {selected && (
+      <PageHeader
+        title="Salon deletion requests"
+        subtitle="Review collaborator requests to remove unpublished salons, enquiries and drafts."
+        actions={<Button variant="secondary" icon="refresh" disabled={busy || (!results && !error)}
+          onClick={() => resetView()}>Refresh</Button>}
+      />
+      <div className={styles.stack}>
+        {success && <Alert tone="success" onClose={() => setSuccess('')}>{success}</Alert>}
         <Card>
-          <h2>Review {selected.salon_name}</h2>
-          <form onSubmit={(event: FormEvent<HTMLFormElement>) => {
-            event.preventDefault();
-            void review('approved');
-          }}>
-            <Field label="Review note" hint="Required when declining the request">
-              <textarea value={note} disabled={busy} maxLength={1000} rows={3}
-                onChange={(event) => setNote(event.target.value)} />
-            </Field>
-            <Button type="submit" disabled={busy}>Approve deletion</Button>{' '}
-            <Button type="button" disabled={busy || !note.trim()} onClick={() => void review('rejected')}>Decline</Button>
-          </form>
+          <div className={styles.toolbar}>
+            <fieldset disabled={busy} className={styles.filters}>
+              <Segmented<Status> ariaLabel="Filter by request status"
+                options={(Object.keys(labels) as Status[]).map(value => ({ value, label: labels[value] }))}
+                value={status} onChange={value => { if (value !== status) resetView(value, 1); }} />
+            </fieldset>
+            {results && <span role="status">{results.total} {results.total === 1 ? 'request' : 'requests'} · Newest first</span>}
+          </div>
+          {!results && (error ? (
+            <div className={styles.stack} style={{ padding: 20 }}>
+              <Alert tone="error">{error}</Alert>
+              <div><Button variant="secondary" onClick={() => resetView()}>Try again</Button></div>
+            </div>
+          ) : (
+            <div className={styles.row} role="status" aria-label="Loading requests">
+              <Skeleton width="36%" height={20} /><Skeleton width="60%" /><Skeleton height={54} />
+            </div>
+          ))}
+          {results?.data.length === 0 && (
+            <EmptyState icon={status === 'pending' ? 'approval' : 'history'}
+              title={status === 'pending' ? 'No requests awaiting review' : `No ${labels[status].toLowerCase()} requests`}
+              hint={status === 'pending' ? 'New deletion requests from collaborators will appear here.' : 'Requests move here after a decision is made.'} />
+          )}
+          {results?.data.map(item => {
+            const open = selected?.id === item.id;
+            return (
+              <article key={item.id} className={styles.row} data-open={open}>
+                <div className={styles.header}>
+                  <Avatar name={item.salon_name} tone="accent" size={42} />
+                  <div className={styles.identity}>
+                    <div className={styles.title}>
+                      <h2>{item.salon_name}</h2>
+                      <Badge tone={tones[item.status]}>{labels[item.status]}</Badge>
+                    </div>
+                    <div className={styles.meta}>
+                      <span>Requested by <strong>{item.collaborator_name}</strong></span>
+                      <span>{item.created_at}</span>
+                      <span>{item.local_draft_id ? 'On collaborator’s device' : item.salon_id ? 'Submitted salon draft' : 'Assigned enquiry'}</span>
+                    </div>
+                  </div>
+                  {item.status === 'pending' && !open && (
+                    <Button variant="soft" icon="approval" disabled={busy} onClick={() => {
+                      setSelected(item);
+                      setNote('');
+                      setError('');
+                      setSuccess('');
+                    }}>Review request</Button>
+                  )}
+                </div>
+                <div className={styles.details}>
+                  <div><h3>Reason for deletion</h3><p>{item.reason}</p></div>
+                  {item.review_note && <div><h3>Review note</h3><p>{item.review_note}</p></div>}
+                </div>
+                {open && (
+                  <div className={styles.stack}>
+                    <Alert tone="warning">{impact(item)}</Alert>
+                    <Field label="Review note" hint="Required to decline. Optional for approval.">
+                      <textarea className={ui.control} autoFocus value={note} disabled={busy} maxLength={1000}
+                        rows={3} placeholder="Explain your decision to the collaborator"
+                        onChange={event => setNote(event.target.value)} />
+                    </Field>
+                    {error && <Alert tone="error">{error}</Alert>}
+                    <div className={styles.actions}>
+                      <Button variant="ghost" disabled={busy} onClick={() => {
+                        setSelected(undefined);
+                        setError('');
+                      }}>Cancel</Button>
+                      <Button variant="secondary" disabled={busy || !note.trim()} onClick={() => void review('rejected')}>Decline</Button>
+                      <Button variant="danger" icon="trash" disabled={busy} onClick={() => void review('approved')}>Approve deletion</Button>
+                    </div>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+          {results && <Pagination page={page} lastPage={results.last_page} total={results.total}
+            noun="requests" disabled={busy} onChange={value => resetView(status, value)} />}
         </Card>
-      )}
+      </div>
       {confirmDialog}
     </>
   );
