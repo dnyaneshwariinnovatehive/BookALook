@@ -33,7 +33,7 @@ if php artisan migrate:status --pending 2>/dev/null | grep -q "Pending"; then
 fi
 php artisan migrate --force
 php artisan config:cache
-php artisan view:cache
+runuser -u www-data -- php artisan view:cache
 php artisan queue:restart
 
 # The step that was missing: load the new code into the API.
