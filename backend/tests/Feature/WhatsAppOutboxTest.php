@@ -153,6 +153,39 @@ class WhatsAppOutboxTest extends TestCase
         $this->assertSame(WhatsAppMessage::STATUS_QUEUED, $message->status);
     }
 
+    public function test_a_scheduled_booking_sends_a_confirmation_pdf_before_an_invoice_exists(): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::fake('public');
+        config([
+            'services.whatsapp.driver' => 'aisensy',
+            'services.whatsapp.aisensy.api_key' => 'key-123',
+            'services.whatsapp.campaigns.booking_confirmed' => 'BAL_BOOKING_CONFIRMED',
+        ]);
+        Http::fake(['backend.aisensy.com/*' => Http::response([], 200)]);
+
+        $appointment = $this->appointment();
+        $appointment->update(['status' => 'scheduled']);
+        $message = WhatsAppMessage::create([
+            'to_phone' => '9876543210',
+            'template' => config('services.whatsapp.templates.booking_confirmed'),
+            'payload' => ['parameters' => ['Glow Studio'], 'attachment' => 'invoice'],
+            'related_appointment_id' => $appointment->id,
+            'status' => WhatsAppMessage::STATUS_QUEUED,
+        ]);
+
+        (new SendWhatsAppMessageJob($message->id))->handle(
+            app(WhatsAppGateway::class),
+            app(InvoicePdfService::class),
+        );
+
+        $this->assertSame(WhatsAppMessage::STATUS_SENT, $message->fresh()->status);
+        Http::assertSent(fn ($request) => $request->data()['media']['filename'] === 'Booking-Confirmation.pdf');
+        $files = $disk->files('booking-confirmations');
+        $this->assertCount(1, $files);
+        $this->assertStringStartsWith('%PDF', $disk->get($files[0]));
+        $this->assertFalse(Invoice::where('appointment_id', $appointment->id)->exists());
+    }
+
     public function test_the_job_attaches_the_invoice_pdf_before_sending(): void
     {
         // The upload goes through the Cloudinary SDK now, so Storage::fake() no

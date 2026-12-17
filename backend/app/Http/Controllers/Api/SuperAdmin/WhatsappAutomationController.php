@@ -151,7 +151,9 @@ class WhatsappAutomationController extends Controller
             'id' => $automation->id,
             'key' => $automation->key,
             'name' => $automation->name,
-            'description' => $automation->description,
+            'description' => $eventKey === 'booking_confirmed'
+                ? 'Send a WhatsApp confirmation with a booking PDF. The final invoice is issued after the appointment is completed.'
+                : $automation->description,
             'audience' => $automation->audience,
             'frequency_label' => $automation->frequency_label,
             'is_enabled' => $automation->is_enabled,

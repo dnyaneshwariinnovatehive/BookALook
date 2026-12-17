@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Appointment;
 use App\Models\Invoice;
 use App\Support\InvoiceTemplate;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -92,6 +93,21 @@ class InvoicePdfService
         $invoice->forceFill(['pdf_url' => $url])->save();
 
         return $url;
+    }
+
+    public function publishBookingConfirmation(Appointment $appointment): string
+    {
+        $appointment->loadMissing('salon:id,name,address');
+        $pdf = Pdf::loadView('invoices.booking-confirmation', [
+            'appointment' => $appointment,
+        ])->output();
+
+        $path = 'booking-confirmations/'.Str::uuid().'.pdf';
+        if (! \Illuminate\Support\Facades\Storage::disk('public')->put($path, $pdf)) {
+            throw new RuntimeException('Could not store the booking confirmation PDF.');
+        }
+
+        return asset('storage/'.$path);
     }
 
     /**

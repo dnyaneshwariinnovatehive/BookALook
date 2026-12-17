@@ -102,8 +102,7 @@ class SendWhatsAppMessageJob implements ShouldQueue
      *
      * Done here and not at the call site because rendering and uploading a PDF is
      * slow enough that doing it inline would hold the booking request open, and
-     * because the invoice is issued a moment *after* the confirmation notification
-     * is written. By the time a job runs, both the invoice and its PDF exist.
+     * the final invoice is issued only after the appointment is completed.
      *
      * When the document cannot be produced, nothing is sent. The booking
      * confirmation is a document template, so a send without media is one
@@ -124,27 +123,32 @@ class SendWhatsAppMessageJob implements ShouldQueue
 
         $invoice = $this->invoiceFor($message);
 
-        if (! $invoice) {
-            throw new RuntimeException(
-                'No invoice exists for this appointment, so there is no document to attach.'
-            );
-        }
+        if ($invoice) {
+            try {
+                $url = $pdfs->publish($invoice);
+            } catch (Throwable $e) {
+                throw new RuntimeException(
+                    "Invoice {$invoice->invoice_number} PDF could not be published: ".$e->getMessage(),
+                    0,
+                    $e
+                );
+            }
+            $filename = $invoice->invoice_number.'.pdf';
+        } else {
+            $appointment = Appointment::find($message->related_appointment_id);
+            if (! $appointment || ! in_array($appointment->status, ['scheduled', 'in_progress', 'completed'], true)) {
+                throw new RuntimeException('The appointment is no longer eligible for a booking confirmation.');
+            }
 
-        try {
-            $url = $pdfs->publish($invoice);
-        } catch (Throwable $e) {
-            throw new RuntimeException(
-                "Invoice {$invoice->invoice_number} PDF could not be published: ".$e->getMessage(),
-                0,
-                $e
-            );
+            $url = $pdfs->publishBookingConfirmation($appointment);
+            $filename = 'Booking-Confirmation.pdf';
         }
 
         unset($payload['attachment']);
 
         $payload['media'] = [
             'url' => $url,
-            'filename' => $invoice->invoice_number.'.pdf',
+            'filename' => $filename,
         ];
 
         $message->forceFill(['payload' => $payload])->save();
