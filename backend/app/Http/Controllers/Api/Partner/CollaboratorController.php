@@ -648,7 +648,7 @@ class CollaboratorController extends Controller
         })->pluck('id');
 
         $query = \App\Support\NotificationInbox::visible(
-            Notification::with('salon:id,name')->where('user_id', $user->id)->whereIn('related_salon_id', $salonIds)
+            Notification::with('salon:id,name')->where('user_id', $user->id)->where(fn ($q) => $q->whereIn('related_salon_id', $salonIds)->orWhere('type', 'partner_campaign'))
         );
         \App\Support\NotificationInbox::inPeriod($query, \App\Support\NotificationInbox::period($request));
 
@@ -658,7 +658,7 @@ class CollaboratorController extends Controller
             ->get();
 
         $scoped = \App\Support\NotificationInbox::visible(
-            Notification::where('user_id', $user->id)->whereIn('related_salon_id', $salonIds)
+            Notification::where('user_id', $user->id)->where(fn ($q) => $q->whereIn('related_salon_id', $salonIds)->orWhere('type', 'partner_campaign'))
         );
 
         return response()->json([
@@ -690,7 +690,7 @@ class CollaboratorController extends Controller
         })->pluck('id');
 
         Notification::where('user_id', $user->id)
-            ->whereIn('related_salon_id', $salonIds)
+            ->where(fn ($q) => $q->whereIn('related_salon_id', $salonIds)->orWhere('type', 'partner_campaign'))
             ->whereKey($id)
             ->where('is_read', false)
             ->update(['is_read' => true]);
@@ -739,7 +739,7 @@ class CollaboratorController extends Controller
               ->orWhere('assigned_collaborator_id', $user->id);
         })->pluck('id');
 
-        return Notification::where('user_id', $user->id)->whereIn('related_salon_id', $salonIds);
+        return Notification::where('user_id', $user->id)->where(fn ($q) => $q->whereIn('related_salon_id', $salonIds)->orWhere('type', 'partner_campaign'));
     }
 
     /** Mark everything in this collaborator's inbox read, and nothing else. */
@@ -757,7 +757,7 @@ class CollaboratorController extends Controller
         })->pluck('id');
 
         $updated = Notification::where('user_id', $user->id)
-            ->whereIn('related_salon_id', $salonIds)
+            ->where(fn ($q) => $q->whereIn('related_salon_id', $salonIds)->orWhere('type', 'partner_campaign'))
             ->where('is_read', false)
             ->update(['is_read' => true]);
 

@@ -145,6 +145,8 @@ final class NotificationType
      * @var array<string, array{category: string, action: string|null, label: string}>
      */
     private const DEFINITIONS = [
+        'customer_campaign' => ['category' => self::CATEGORY_PROMOTIONAL, 'action' => null, 'label' => 'Customer offers'],
+        'partner_campaign' => ['category' => self::CATEGORY_PROMOTIONAL, 'action' => null, 'label' => 'Partner updates'],
         self::SALON_CLOSURE => [
             'category' => self::CATEGORY_TRANSACTIONAL,
             'action' => NotificationAction::RESCHEDULE_APPOINTMENT,
@@ -361,7 +363,7 @@ final class NotificationType
             self::APPOINTMENT_REMINDER,
             self::APPOINTMENT_NO_SHOW,
             self::APPOINTMENT_STARTED,
-            self::APPOINTMENT_COMPLETED => 'customer_app',
+            self::APPOINTMENT_COMPLETED, 'customer_campaign' => 'customer_app',
 
             self::NEW_BOOKING,
             self::PROVIDER_APPOINTMENT_RESCHEDULED,
@@ -375,7 +377,7 @@ final class NotificationType
             self::ASSIGNED_SALON_RENEWED => 'partner_app',
 
             // `general` is only ever written by the provider reschedule path.
-            self::GENERAL => 'partner_app',
+            self::GENERAL, 'partner_campaign' => 'partner_app',
 
             default => null,
         };

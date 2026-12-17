@@ -1,0 +1,244 @@
+.center {
+  max-width: 1320px;
+  margin: auto;
+  padding: clamp(14px, 3vw, 38px);
+  color: var(--text-heading);
+  font-size: 14px;
+}
+.center > header,
+.center fieldset header,
+.hero,
+.line,
+.row,
+.steps,
+.center footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.center h1 {
+  font-size: 28px;
+  margin: 5px 0;
+}
+.center h2 {
+  font-size: 20px;
+  margin: 16px 0;
+}
+.center h3 {
+  margin: 10px 0;
+  font-size: 16px;
+}
+.center p,
+.center small {
+  color: var(--text-muted);
+  line-height: 1.55;
+  margin: 7px 0;
+}
+.center small {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.center fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+}
+.center > nav {
+  display: flex;
+  gap: 6px;
+  overflow: auto;
+  margin: 20px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+.center fieldset button,
+.center > header button,
+.center > nav button {
+  border-radius: 10px;
+  font: inherit;
+  cursor: pointer;
+  padding: 10px 14px;
+  font-weight: 600;
+  background: var(--surface-color);
+  color: var(--text-heading);
+  border: 1px solid var(--border-color);
+  transition: background 0.18s;
+}
+.center > nav button,
+.center .steps button {
+  background: transparent;
+  border: 0;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+.center > nav button {
+  border-radius: 0;
+  padding: 14px;
+}
+.center > nav [aria-current="true"],
+.center .steps [aria-current="true"] {
+  color: #8950e5;
+  border-bottom: 3px solid #8950e5;
+}
+.center button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.center fieldset button:hover:not(:disabled),
+.center > nav button:hover {
+  border-color: #9357ee;
+  background: #9254df14;
+}
+.center.center .primary,
+.center.center .primary:hover:not(:disabled) {
+  background: #7339ca;
+  color: white;
+  border-color: #7339ca;
+  box-shadow: 0 3px 8px #643db322;
+}
+.center fieldset section,
+.center dialog {
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+  margin-bottom: 16px;
+}
+.metrics,
+.grid,
+.compose {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+}
+.metrics strong {
+  display: block;
+  font-size: 26px;
+  margin-top: 10px;
+}
+.grid {
+  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  margin-bottom: 24px;
+}
+.center .grid button {
+  text-align: left;
+  line-height: 1.5;
+  font-weight: 400;
+  padding: 18px;
+}
+.center fieldset .hero,
+.center fieldset .preview {
+  background: linear-gradient(115deg, #8e61f023, #58bdc11c);
+}
+.hero h2 {
+  margin: 6px 0;
+}
+.line {
+  padding: 16px 0;
+  border-top: 1px solid var(--border-color);
+  overflow-wrap: anywhere;
+}
+.line > div {
+  flex: 1;
+  min-width: 150px;
+}
+.line span,
+.center .pill {
+  background: #9154e812;
+  color: #9660e5;
+  border: 0;
+  border-radius: 20px;
+  padding: 6px 10px;
+  font-size: 12px;
+  margin: 3px;
+}
+.compose {
+  grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr);
+}
+.center label {
+  display: block;
+  margin: 16px 0 7px;
+  font-weight: 600;
+}
+.center fieldset :is(input:not([type="checkbox"]), textarea, select) {
+  display: block;
+  padding: 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--surface-color);
+  color: var(--text-heading);
+  font: inherit;
+  font-weight: 400;
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0;
+}
+.center fieldset header input {
+  max-width: 220px;
+}
+.row > *:not(button) {
+  flex: 1;
+  min-width: 90px !important;
+}
+.center footer {
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+.preview article {
+  margin-top: 14px;
+  background: var(--surface-color);
+  border-radius: 14px;
+  padding: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.banner {
+  height: 150px;
+  border-radius: 8px;
+  background: center/cover;
+  margin-top: 12px;
+}
+.center summary {
+  cursor: pointer;
+  margin: 16px 0;
+  color: #9056d8;
+}
+.center dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(500px, 90vw);
+  z-index: 100;
+  color: var(--text-heading);
+  box-shadow: 0 0 0 100vmax #17132766;
+  overflow: auto;
+  max-height: 80vh;
+}
+.center [role="alert"],
+.center [role="status"] {
+  padding: 12px;
+  border-radius: 10px;
+  background: #ef56561a;
+  color: #c54747;
+}
+.center [role="status"] {
+  background: #24af801c;
+  color: #239878;
+}
+@media (max-width: 820px) {
+  .compose {
+    grid-template-columns: 1fr;
+  }
+  .center fieldset section {
+    padding: 14px;
+  }
+  .steps button {
+    padding: 5px !important;
+  }
+}

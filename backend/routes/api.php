@@ -108,6 +108,7 @@ Route::prefix('customer')->group(function () {
 
         // Per-user notification preferences. This is what the app's existing
         // Push Notifications switch now talks to instead of SharedPreferences.
+        Route::post('/notifications/{id}/engage', [\App\Http\Controllers\Api\SuperAdmin\NoticeCenterController::class, 'engage']);
         Route::get('/notifications/preferences', [\App\Http\Controllers\Api\Customer\NotificationPreferenceController::class, 'show']);
         Route::put('/notifications/preferences', [\App\Http\Controllers\Api\Customer\NotificationPreferenceController::class, 'update']);
     });
@@ -221,6 +222,8 @@ Route::prefix('superadmin')->group(function () {
         Route::post('/banners/preview', [\App\Http\Controllers\Api\SuperAdmin\BannerController::class, 'preview']);
         Route::post('/banners/{id}/track', [\App\Http\Controllers\Api\SuperAdmin\BannerController::class, 'track']);
 
+        Route::get('/notice-center', [\App\Http\Controllers\Api\SuperAdmin\NoticeCenterController::class, 'index']);
+        Route::post('/notice-center', [\App\Http\Controllers\Api\SuperAdmin\NoticeCenterController::class, 'store']);
         Route::get('/notification-templates', [\App\Http\Controllers\Api\SuperAdmin\NotificationTemplateController::class, 'index']);
         Route::put('/notification-templates/{key}', [\App\Http\Controllers\Api\SuperAdmin\NotificationTemplateController::class, 'update']);
         Route::post('/notification-templates/{key}/reset', [\App\Http\Controllers\Api\SuperAdmin\NotificationTemplateController::class, 'reset']);
@@ -420,6 +423,7 @@ Route::prefix('partner')->group(function () {
         Route::post('/devices/register', [\App\Http\Controllers\Api\Partner\DeviceController::class, 'register']);
         Route::post('/devices/unregister', [\App\Http\Controllers\Api\Partner\DeviceController::class, 'unregister']);
         Route::post('/devices/activity', [\App\Http\Controllers\Api\Partner\DeviceController::class, 'activity']);
+        Route::post('/notifications/{id}/engage', [\App\Http\Controllers\Api\SuperAdmin\NoticeCenterController::class, 'engage']);
         Route::get('/notifications/preferences', [\App\Http\Controllers\Api\Partner\NotificationPreferenceController::class, 'show']);
         Route::put('/notifications/preferences', [\App\Http\Controllers\Api\Partner\NotificationPreferenceController::class, 'update']);
 

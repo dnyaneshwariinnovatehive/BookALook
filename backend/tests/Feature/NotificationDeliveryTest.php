@@ -233,33 +233,17 @@ class NotificationDeliveryTest extends TestCase
         $this->assertDatabaseMissing('notification_deliveries', ['notification_id' => $notification->id]);
     }
 
-    public function test_the_promotional_switch_is_wired_but_no_event_claims_it_yet(): void
+    public function test_opt_out_blocks_both_campaign_types_and_preserves_operational_messages(): void
     {
-        $user = $this->customer();
-        $preference = NotificationPreference::forUser($user->id, 'customer_app');
-
-        // Every type in the vocabulary today is something an account depends on.
-        // That is the honest state of the system, and asserting it is more
-        // useful than inventing a promotional type in a test: when marketing
-        // notifications are added, this test is the one that has to change, and
-        // whoever adds them will see exactly why.
-        $promotional = array_filter(
-            NotificationType::all(),
-            fn (string $type) => NotificationType::isPromotional($type),
-        );
-
-        $this->assertSame([], array_values($promotional));
-
-        // So switching marketing off changes nothing today — and must not
-        // silence a transaction the customer needs.
+        $preference = NotificationPreference::forUser($this->customer()->id, 'customer_app');
         $preference->promotional_notifications = false;
-
         foreach (NotificationType::all() as $type) {
-            $this->assertTrue(
-                $preference->allows($type),
-                "Turning marketing off silenced {$type}, which is not marketing.",
-            );
+            $isCampaign = in_array($type, ['customer_campaign', 'partner_campaign'], true);
+            $this->assertSame($isCampaign, NotificationType::isPromotional($type), $type);
+            $this->assertSame(! $isCampaign, $preference->allows($type), $type);
         }
+        $this->assertSame('customer_app', NotificationType::audienceAppFor('customer_campaign'));
+        $this->assertSame('partner_app', NotificationType::audienceAppFor('partner_campaign'));
     }
 
     public function test_the_master_switch_silences_everything_including_transactions(): void

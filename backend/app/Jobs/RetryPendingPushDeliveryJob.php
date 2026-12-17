@@ -71,6 +71,11 @@ class RetryPendingPushDeliveryJob implements ShouldQueue
             return;
         }
 
+        if (! \App\Services\Notifications\CampaignRunner::canPush($notification, $device)) {
+            $this->settle($delivery, PushResult::failed('unknown', 'Campaign no longer eligible'));
+            return;
+        }
+
         if (! $device->is_active) {
             // The phone was signed off after the first attempt — the user
             // uninstalled, or the provider called the token dead. Retrying

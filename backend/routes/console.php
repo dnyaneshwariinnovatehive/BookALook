@@ -75,3 +75,6 @@ Schedule::command('app:send-automated-messages')->dailyAt('09:00')->withoutOverl
 Schedule::command('model:prune', ['--model' => [\App\Models\Notification::class]])
     ->dailyAt('03:30')
     ->withoutOverlapping();
+
+Schedule::call(fn () => app(\App\Services\Notifications\CampaignRunner::class)->run())
+    ->name('notice-campaigns')->everyMinute()->withoutOverlapping(60);

@@ -90,6 +90,11 @@ class SendPushNotificationJob implements ShouldQueue
             return;
         }
 
+        if (! \App\Services\Notifications\CampaignRunner::canPush($notification)) {
+            $this->markDone();
+            return;
+        }
+
         // The inbox row is the record of what happened and is never withdrawn.
         // The push is the mirror, and a user who asked not to be pushed has
         // asked for exactly that. Transactional notices are exempt inside

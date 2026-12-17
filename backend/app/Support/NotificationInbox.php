@@ -25,6 +25,7 @@ class NotificationInbox
     {
         return $query
             ->whereNull('dismissed_at')
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->where(function ($q) {
                 $q->whereNull('data->hide_in_app')->orWhere('data->hide_in_app', false);
             });

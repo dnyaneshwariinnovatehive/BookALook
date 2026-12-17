@@ -7,6 +7,7 @@
  * not opened the app. Their push delivery records go with them.
  */
 return [
+    'daily_campaign_limit' => (int) env('DAILY_CAMPAIGN_LIMIT', 2),
     'retention' => [
         'read_days' => (int) env('NOTIFICATION_RETENTION_READ_DAYS', 30),
         'unread_days' => (int) env('NOTIFICATION_RETENTION_UNREAD_DAYS', 90),

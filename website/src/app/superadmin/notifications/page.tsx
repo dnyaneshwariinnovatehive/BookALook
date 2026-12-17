@@ -37,7 +37,13 @@ interface NotificationTemplate {
   active_push_message?: string;
 }
 
+import NoticeCenter from './NoticeCenter';
+
 export default function NotificationsPage() {
+  return <NoticeCenter><Templates /></NoticeCenter>;
+}
+
+function Templates() {
   const [templates, setTemplates] = useState<NotificationTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
